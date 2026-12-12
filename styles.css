@@ -85,3 +85,5 @@ textarea { width: 100%; padding: 8px; border-radius: 8px; border: 1px solid var(
 .scores h3 { margin: 8px 0 2px; font-size: 1rem; color: var(--accent); }
 .scores p { margin: 0; font-size: .9rem; font-variant-numeric: tabular-nums; }
 .tuto { margin: 0; padding-left: 1.2em; display: flex; flex-direction: column; gap: 6px; }
+
+.version { text-align: center; opacity: .7; }

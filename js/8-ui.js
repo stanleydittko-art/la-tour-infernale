@@ -19,7 +19,7 @@ export const UI = {
 
   init() {
     for (const id of ['screen-menu', 'screen-game', 'screen-end', 'hud-time', 'hud-floor', 'hud-steps', 'hud-steps-label',
-      'toast', 'pause-overlay', 'btn-continue', 'menu-best', 'end-title', 'end-text', 'end-stars', 'stage']) this.el[id] = $(id);
+      'toast', 'pause-overlay', 'btn-continue', 'menu-best', 'end-title', 'end-text', 'end-stars', 'stage', 'menu-version']) this.el[id] = $(id);
   },
 
   show(name) {
@@ -57,6 +57,7 @@ export const UI = {
       return `${CONFIG.MODES[m].label} : ${rec}`;
     });
     this.el['menu-best'].textContent = lines.join('\n');
+    this.el['menu-version'].textContent = `Version ${CONFIG.VERSION}`;
     this.show('menu');
   },
 

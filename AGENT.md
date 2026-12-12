@@ -137,7 +137,7 @@ En **français**, **5 puces maximum** :
 
 ## Point de reprise
 
-* Build : 2 — 60 étages, énigmes (cadenas, leviers, établi), gardiens, flammes, sabliers, étages sombres, modes (complet / court / défi du jour), étoiles, records, musique, vibrations, tutoriel.
-* Fichiers JS : `1-config` … `9-main` (+ `5-engine-puzzles`, `7-fx-scene`, `8-ui-controls`, `8-ui-save`, `8-ui-panels`). `node tests/run.js` : 22 tests OK. Sauvegarde : `SAVE_VERSION` 2.
+* Build : 2 (v0.2.1) — 60 étages, énigmes (cadenas, leviers, établi), gardiens, flammes, sabliers, étages sombres, modes (complet / court / défi du jour), étoiles, records, musique, vibrations, tutoriel.
+* Fichiers JS : `1-config` … `9-main` (+ `5-engine-puzzles`, `7-fx-scene`, `8-ui-controls`, `8-ui-save`, `8-ui-panels`). `node tests/run.js` : 24 tests OK. Sauvegarde : `SAVE_VERSION` 2.
 * Workflow : pousser sur la branche de travail ET sur `main` (GitHub Pages publie `main`). Incrémenter `CACHE_NAME` dans `sw.js` à chaque changement de fichiers.
 * Prochaine étape : équilibrer d'après des parties réelles sur téléphone, puis nouvelles énigmes (voir `docs/feuille_de_route.md`).

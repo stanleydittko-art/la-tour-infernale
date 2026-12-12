@@ -1,6 +1,7 @@
 // 1-config.js — constantes et équilibrage. Aucun nombre magique ailleurs.
 export const CONFIG = {
   MODE: 'DEV',                 // 'DEV' (récompenses directes) | 'COMMERCIAL' (via EffortBridge)
+  VERSION: '0.2.1',            // numéro affiché dans le menu
   SAVE_VERSION: 2,
   SAVE_KEY: 'tour-infernale-save',
 

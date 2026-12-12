@@ -1,12 +1,19 @@
 // 3-state.js — état vivant, sauvegarde localStorage, migration.
 import { CONFIG } from './1-config.js';
 
+const MODE_KEYS = Object.keys(CONFIG.MODES);
+
+const defaultBest = (mode) => ({ lowestFloor: CONFIG.MODES[mode].floors, bestTime: null, wins: 0, stars: 0 });
+
 export function defaultState() {
+  const best = {}, scores = {};
+  for (const m of MODE_KEYS) { best[m] = defaultBest(m); scores[m] = []; }
   return {
     v: CONFIG.SAVE_VERSION,
-    run: null, // partie en cours (voir normalizeRun)
-    best: { lowestFloor: CONFIG.FLOORS, bestTime: null, wins: 0 },
-    settings: { sound: true },
+    run: null,                 // partie en cours (voir normalizeRun)
+    best,                      // records par mode
+    scores,                    // meilleurs temps de victoire par mode : [{ time, stars, day }]
+    settings: { sound: true, music: true, vibration: true, tutorialDone: false },
   };
 }
 
@@ -16,40 +23,67 @@ const num = (v, def, min, max) => {
   const n = Number(v);
   return Number.isFinite(n) ? Math.min(max, Math.max(min, n)) : def;
 };
+const int = (v, def, min, max) => Math.floor(num(v, def, min, max));
 
 // Garantit qu'une partie chargée a toujours des valeurs sûres.
 export function normalizeRun(r) {
   if (!r || typeof r !== 'object') return null;
+  const mode = CONFIG.MODES[r.mode] ? r.mode : CONFIG.DEFAULT_MODE;
+  const M = CONFIG.MODES[mode];
   return {
-    seed: Math.floor(num(r.seed, 1, 0, 4294967295)),
-    floor: Math.floor(num(r.floor, CONFIG.FLOORS, 0, CONFIG.FLOORS)),
+    mode,
+    seed: int(r.seed, 1, 0, 4294967295),
+    floor: int(r.floor, M.floors, 0, M.floors),
     x: num(r.x, CONFIG.STAIRS_LEFT_X, 0, CONFIG.FLOOR_WIDTH),
     dir: r.dir === -1 ? -1 : 1,
-    timeLeft: num(r.timeLeft, CONFIG.TOTAL_TIME_SEC, 0, CONFIG.TOTAL_TIME_SEC),
+    timeLeft: num(r.timeLeft, M.time, 0, M.time),
     elapsed: num(r.elapsed, 0, 0, 1e7),
-    done: Array.isArray(r.done) ? r.done.filter((i) => Number.isInteger(i) && i >= 0 && i < 8) : [],
-    status: ['playing', 'won', 'lost'].includes(r.status) ? r.status : 'playing',
+    stage: int(r.stage, 0, 0, 3),
+    taken: Array.isArray(r.taken) ? r.taken.filter((i) => Number.isInteger(i) && i >= 0 && i < CONFIG.ITEM_MAX_COUNT) : [],
+    prog: int(r.prog, 0, 0, CONFIG.ITEM_MAX_COUNT),
+    revealed: Array.from({ length: CONFIG.CODE_LEN }, (_, i) => !!(Array.isArray(r.revealed) && r.revealed[i])),
+    seen: !!r.seen,
+    bonus: !!r.bonus,
+    inv: 0,
     hintT: 0,
-    hints: Math.floor(num(r.hints, 0, 0, 1e6)),
+    hints: int(r.hints, 0, 0, 1e6),
     walk: 0,
     moving: false,
+    status: ['playing', 'won', 'lost'].includes(r.status) ? r.status : 'playing',
   };
 }
 
 // Règles de migration : MIGRATIONS[n] transforme une sauvegarde v n en v n+1.
-const MIGRATIONS = {};
+const MIGRATIONS = {
+  // v1 → v2 : nouvelles énigmes, 60 étages, records par mode. La partie en cours et les records sont réinitialisés.
+  1: (d) => ({ ...d, v: 2, run: null, best: null, scores: null }),
+};
 
 function migrate(raw) {
   const out = defaultState();
   if (!raw || typeof raw !== 'object') return out;
   let v = Number.isInteger(raw.v) ? raw.v : 0;
   let data = raw;
+  if (v < 1) { data = { ...raw, run: null, best: null, scores: null }; v = 1; }
   while (v < CONFIG.SAVE_VERSION && MIGRATIONS[v]) { data = MIGRATIONS[v](data); v++; }
-  const b = data.best || {};
-  out.best.lowestFloor = Math.floor(num(b.lowestFloor, CONFIG.FLOORS, 0, CONFIG.FLOORS));
-  out.best.bestTime = b.bestTime == null ? null : num(b.bestTime, null, 0, 1e7);
-  out.best.wins = Math.floor(num(b.wins, 0, 0, 1e6));
-  out.settings.sound = !(data.settings && data.settings.sound === false);
+  for (const m of MODE_KEYS) {
+    const floors = CONFIG.MODES[m].floors, b = (data.best && data.best[m]) || {};
+    out.best[m] = {
+      lowestFloor: int(b.lowestFloor, floors, 0, floors),
+      bestTime: b.bestTime == null ? null : num(b.bestTime, null, 0, 1e7),
+      wins: int(b.wins, 0, 0, 1e6),
+      stars: int(b.stars, 0, 0, 3),
+    };
+    const list = data.scores && Array.isArray(data.scores[m]) ? data.scores[m] : [];
+    out.scores[m] = list
+      .filter((s) => s && Number.isFinite(Number(s.time)))
+      .map((s) => ({ time: num(s.time, 0, 0, 1e7), stars: int(s.stars, 1, 1, 3), day: int(s.day, 0, 0, 99999999) }))
+      .sort((a, b2) => a.time - b2.time)
+      .slice(0, CONFIG.SCORES_KEPT);
+  }
+  const s = data.settings || {};
+  for (const k of ['sound', 'music', 'vibration']) out.settings[k] = s[k] !== false;
+  out.settings.tutorialDone = s.tutorialDone === true;
   out.run = normalizeRun(data.run);
   return out;
 }

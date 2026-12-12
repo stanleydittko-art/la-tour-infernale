@@ -1,0 +1,16 @@
+{
+  "name": "La Tour Infernale",
+  "short_name": "Tour Infernale",
+  "description": "Escape game chronométré : descends de la tour avant la fin du temps.",
+  "lang": "fr",
+  "start_url": "./index.html",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#14101c",
+  "theme_color": "#14101c",
+  "icons": [
+    { "src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any maskable" }
+  ]
+}

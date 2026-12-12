@@ -1,0 +1,75 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<meta name="theme-color" content="#14101c">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Tour Infernale">
+<link rel="manifest" href="manifest.json">
+<link rel="apple-touch-icon" href="icons/icon-192.png">
+<link rel="icon" href="icons/icon-192.png">
+<link rel="stylesheet" href="styles.css">
+<title>La Tour Infernale</title>
+</head>
+<body>
+<main id="app">
+
+  <section id="screen-menu" class="screen">
+    <h1>La Tour Infernale</h1>
+    <p class="tagline">Descends de la tour avant la fin du temps imparti.</p>
+    <button id="btn-new" class="btn primary">Nouvelle partie</button>
+    <button id="btn-continue" class="btn" hidden>Continuer</button>
+    <button id="btn-save-io" class="btn">Sauvegarde</button>
+    <p id="menu-best" class="small"></p>
+  </section>
+
+  <section id="screen-game" class="screen" hidden>
+    <header id="hud">
+      <div class="hud-cell"><span class="hud-label">Temps</span><b id="hud-time">45:00</b></div>
+      <div class="hud-cell"><span class="hud-label">Étage</span><b id="hud-floor">150</b></div>
+      <div class="hud-cell"><span class="hud-label">Objets</span><b id="hud-steps">0/0</b></div>
+      <button id="btn-hint" class="btn small-btn" aria-label="Indice">?</button>
+      <button id="btn-pause" class="btn small-btn" aria-label="Pause">II</button>
+    </header>
+    <div id="stage-wrap">
+      <canvas id="stage" width="720" height="400"></canvas>
+      <div id="toast" hidden></div>
+      <div id="pause-overlay" hidden>
+        <p>Pause</p>
+        <button id="btn-resume" class="btn primary">Reprendre</button>
+        <button id="btn-quit" class="btn">Menu</button>
+      </div>
+    </div>
+    <div id="controls">
+      <button id="btn-left" class="btn pad" aria-label="Gauche">◀</button>
+      <button id="btn-action" class="btn pad primary">Agir</button>
+      <button id="btn-right" class="btn pad" aria-label="Droite">▶</button>
+    </div>
+  </section>
+
+  <section id="screen-end" class="screen" hidden>
+    <h1 id="end-title"></h1>
+    <p id="end-text" class="tagline"></p>
+    <button id="btn-replay" class="btn primary">Rejouer</button>
+    <button id="btn-end-menu" class="btn">Menu</button>
+  </section>
+
+  <div id="dialog-save" class="dialog" hidden>
+    <div class="dialog-box">
+      <h2>Sauvegarde</h2>
+      <p class="small">Copie ce code pour sauvegarder, ou colle un code pour restaurer.</p>
+      <textarea id="save-code" rows="5" spellcheck="false"></textarea>
+      <p id="save-msg" class="small"></p>
+      <button id="btn-save-export" class="btn">Générer le code</button>
+      <button id="btn-save-import" class="btn">Importer le code</button>
+      <button id="btn-save-close" class="btn">Fermer</button>
+    </div>
+  </div>
+
+</main>
+<script type="module" src="js/9-main.js"></script>
+</body>
+</html>

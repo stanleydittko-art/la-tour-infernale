@@ -35,6 +35,9 @@ export function normalizeRun(r) {
     seed: int(r.seed, 1, 0, 4294967295),
     floor: int(r.floor, M.floors, 0, M.floors),
     x: num(r.x, CONFIG.STAIRS_LEFT_X, 0, CONFIG.FLOOR_WIDTH),
+    y: num(r.y, CONFIG.TIERS * CONFIG.PLATFORM_STEP, 0, CONFIG.WORLD_H),
+    vy: 0,
+    grounded: false,
     dir: r.dir === -1 ? -1 : 1,
     timeLeft: num(r.timeLeft, M.time, 0, M.time),
     elapsed: num(r.elapsed, 0, 0, 1e7),
@@ -59,6 +62,8 @@ const MIGRATIONS = {
   1: (d) => ({ ...d, v: 2, run: null, best: null, scores: null }),
   // v2 → v3 : 30 étages, nouvelles énigmes, programme de la tour. Partie en cours et records réinitialisés.
   2: (d) => ({ ...d, v: 3, run: null, best: null, scores: null }),
+  // v3 → v4 : plateformes et saut (nouvelles positions). Partie en cours réinitialisée, records conservés.
+  3: (d) => ({ ...d, v: 4, run: null }),
 };
 
 function migrate(raw) {

@@ -36,7 +36,21 @@ export const GameEngine = {
     return out;
   },
 
-  // Disposition d'un étage : déterministe selon (seed, étage, mode). Les escaliers alternent de côté.
+  // Plateformes d'un étage : un sol complet + TIERS niveaux en zigzag. Le niveau le plus haut est du côté de l'entrée,
+  // le plus bas du côté de l'escalier ; deux niveaux voisins se recouvrent toujours (on peut monter en sautant).
+  genPlatforms(rnd, stairsRight) {
+    const W = CONFIG.FLOOR_WIDTH, plats = [{ y: 0, x0: 0, x1: W, tier: 0 }];
+    const [w0, w1] = CONFIG.PLATFORM_W, [m0, m1] = CONFIG.PLATFORM_M;
+    for (let tier = CONFIG.TIERS; tier >= 1; tier--) {
+      const left = ((CONFIG.TIERS - tier) % 2 === 0) === stairsRight;   // niveau du haut : côté de l'entrée
+      const w = w0 + rnd() * (w1 - w0), m = m0 + rnd() * (m1 - m0);
+      const x0 = left ? m : W - m - w;
+      plats.push({ y: tier * CONFIG.PLATFORM_STEP, x0, x1: x0 + w, tier });
+    }
+    return plats.sort((a, b) => a.y - b.y);
+  },
+
+  // Disposition d'un étage : déterministe selon (seed, étage, mode). Les escaliers (au sol) alternent de côté.
   buildFloor(seed, floor, mode) {
     const key = `${seed}:${floor}:${mode}`;
     if (cache.key === key) return cache.value;
@@ -45,8 +59,10 @@ export const GameEngine = {
     const depth = M.floors > 1 ? k / (M.floors - 1) : 0;          // 0 en haut, 1 en bas
     const boss = isBossFloor(M, floor);
     const ti = themeIndex(floor, M.floors);
+    const stairsRight = floor % 2 === 0;
+    const platforms = this.genPlatforms(rnd, stairsRight);
     const types = boss ? shuffle(rnd, PUZZLE_TYPES).slice(0, 3) : [this.schedule(seed, mode)[k]];
-    const stages = types.map((t) => this.genStage(rnd, t, depth, boss));
+    const stages = types.map((t) => this.genStage(rnd, t, depth, boss, platforms));
 
     const hazards = [];
     if (!boss && ti >= CONFIG.HAZARD_FROM_THEME) {
@@ -59,19 +75,64 @@ export const GameEngine = {
       }
     }
     const dark = ti >= CONFIG.DARK_FROM_THEME && rnd() < CONFIG.DARK_CHANCE;
-    const [b0, b1] = CONFIG.BONUS_X;
-    const bonus = rnd() < CONFIG.BONUS_CHANCE ? { x: b0 + rnd() * (b1 - b0) } : null;
-    const stairsRight = floor % 2 === 0;
+    let bonus = null;
+    if (rnd() < CONFIG.BONUS_CHANCE) {                            // sablier caché sur une plateforme au hasard
+      const p = platforms[Math.floor(rnd() * platforms.length)];
+      const a = Math.max(CONFIG.BONUS_X[0], p.x0 + 2), b = Math.min(CONFIG.BONUS_X[1], p.x1 - 2);
+      bonus = { x: b > a ? a + rnd() * (b - a) : (p.x0 + p.x1) / 2, y: p.y };
+    }
     const value = {
-      floor, mode, boss, dark, stages, hazards, bonus,
+      floor, mode, boss, dark, stages, hazards, bonus, platforms,
       stairsX: stairsRight ? CONFIG.STAIRS_RIGHT_X : CONFIG.STAIRS_LEFT_X,
       entryX: stairsRight ? CONFIG.STAIRS_LEFT_X : CONFIG.STAIRS_RIGHT_X,
+      entryY: CONFIG.TIERS * CONFIG.PLATFORM_STEP,
     };
     cache = { key, value };
     return value;
   },
 
   layoutOf(run) { return this.buildFloor(run.seed, run.floor, run.mode); },
+
+  // Le joueur est-il à portée de (x, y) ? (y = 0 par défaut)
+  near(run, t) {
+    return Math.abs(t.x - run.x) <= CONFIG.REACH && Math.abs((t.y || 0) - run.y) <= CONFIG.REACH_Y;
+  },
+
+  // Graphe des déplacements entre plateformes : marcher dans le vide (chute), ou sauter vers une plateforme plus haute.
+  navEdges(L) {
+    const P = L.platforms, W = CONFIG.FLOOR_WIDTH, edges = P.map(() => []);
+    P.forEach((p, i) => {
+      for (const side of [-1, 1]) {
+        const x = side < 0 ? p.x0 - 1.5 : p.x1 + 1.5;
+        if (x < 0 || x > W) continue;
+        let q = -1;
+        P.forEach((r, j) => { if (r.y < p.y && x >= r.x0 - 0.5 && x <= r.x1 + 0.5 && (q < 0 || r.y > P[q].y)) q = j; });
+        if (q >= 0) edges[i].push({ to: q, kind: 'drop', dir: side, x: side < 0 ? p.x0 : p.x1 });
+      }
+      P.forEach((q, j) => {
+        const dy = q.y - p.y;
+        if (dy <= 0 || dy > CONFIG.JUMP_UP_MAX) return;
+        const lo = Math.max(p.x0, q.x0), hi = Math.min(p.x1, q.x1), gap = lo - hi;
+        if (gap > CONFIG.JUMP_GAP_X) return;
+        edges[i].push({ to: j, kind: 'up', dir: q.x0 + q.x1 > p.x0 + p.x1 ? 1 : -1, x: gap <= 0 ? (lo + hi) / 2 : (p.x1 < q.x0 ? p.x1 : p.x0) });
+      });
+    });
+    return edges;
+  },
+
+  // Plateformes atteignables depuis la plateforme `from` (parcours en largeur).
+  reachable(L, from) {
+    const edges = this.navEdges(L), seen = new Set([from]), queue = [from];
+    while (queue.length) for (const e of edges[queue.shift()]) if (!seen.has(e.to)) { seen.add(e.to); queue.push(e.to); }
+    return seen;
+  },
+
+  // Plateforme sur laquelle se trouve (x, y), ou -1.
+  platformAt(L, x, y) {
+    let best = -1;
+    L.platforms.forEach((p, i) => { if (x >= p.x0 - 0.5 && x <= p.x1 + 0.5 && p.y <= y + 0.5 && (best < 0 || p.y > L.platforms[best].y)) best = i; });
+    return best;
+  },
 
   // État d'un danger à l'instant t : 0 éteint, 1 avertissement, 2 actif.
   hazardState(h, t) {
@@ -86,16 +147,40 @@ export const GameEngine = {
     run.seen = false; run.bonus = false; run.inv = 0;
   },
 
+  // Place le joueur à l'entrée de l'étage courant, tout en haut.
+  enterFloor(run) {
+    const L = this.layoutOf(run);
+    run.x = L.entryX; run.y = L.entryY; run.vy = 0; run.grounded = false;
+    return L;
+  },
+
   newRun(seed, mode = CONFIG.DEFAULT_MODE) {
     const m = CONFIG.MODES[mode] ? mode : CONFIG.DEFAULT_MODE, M = CONFIG.MODES[m];
     const run = {
-      mode: m, seed: seed >>> 0, floor: M.floors, x: 0, dir: 1, timeLeft: M.time, elapsed: 0,
+      mode: m, seed: seed >>> 0, floor: M.floors, x: 0, y: 0, vy: 0, grounded: false, dir: 1, timeLeft: M.time, elapsed: 0,
       stage: 0, taken: [], prog: 0, revealed: [], seen: false, bonus: false, inv: 0,
       hintT: 0, hints: 0, walk: 0, moving: false, status: 'playing',
     };
     this.resetFloor(run);
-    run.x = this.layoutOf(run).entryX;
+    this.enterFloor(run);
     return run;
+  },
+
+  // Un pas de physique : déplacement horizontal, saut, gravité, atterrissage sur les plateformes (par le dessus).
+  physics(run, L, h, dir, jump) {
+    if (dir) run.x = clamp(run.x + dir * CONFIG.PLAYER_SPEED * h, 0, CONFIG.FLOOR_WIDTH);
+    if (run.grounded && jump) { run.vy = CONFIG.JUMP_V; run.grounded = false; this.emit('jump', {}); }
+    const prev = run.y;
+    run.vy -= CONFIG.GRAVITY * h;
+    const ny = prev + run.vy * h;
+    let land = null;
+    if (run.vy <= 0) {
+      for (const p of L.platforms) {
+        if (run.x >= p.x0 - 0.5 && run.x <= p.x1 + 0.5 && p.y <= prev + 1e-6 && p.y >= ny - 1e-9 && (land === null || p.y > land)) land = p.y;
+      }
+    }
+    if (land !== null) { run.y = land; run.vy = 0; run.grounded = true; }
+    else { run.y = Math.min(CONFIG.WORLD_H, ny); run.grounded = false; }
   },
 
   update(run, dt, input) {
@@ -104,31 +189,32 @@ export const GameEngine = {
     const M = modeOf(run.mode), layout = this.layoutOf(run);
     const dir = (input.right ? 1 : 0) - (input.left ? 1 : 0);
     run.moving = dir !== 0;
-    if (dir) {
-      run.dir = dir;
-      run.x = clamp(run.x + dir * CONFIG.PLAYER_SPEED * dt, 0, CONFIG.FLOOR_WIDTH);
-      run.walk += dt;
+    if (dir) { run.dir = dir; run.walk += dt; }
+    for (let left = dt; left > 1e-9;) {
+      const h = Math.min(left, CONFIG.PHYSICS_STEP);
+      left -= h;
+      this.physics(run, layout, h, dir, !!input.jump);
     }
     run.elapsed += dt;
     run.timeLeft -= dt;
     if (run.hintT > 0) run.hintT = Math.max(0, run.hintT - dt);
     if (run.inv > 0) run.inv = Math.max(0, run.inv - dt);
 
-    if (run.inv <= 0) {                                           // flammes
+    if (run.inv <= 0 && run.y <= CONFIG.HAZARD_HEIGHT) {          // flammes (on peut sauter par-dessus)
       for (const h of layout.hazards) {
         if (this.hazardState(h, run.elapsed) === 2 && Math.abs(h.x - run.x) <= h.w / 2 + 1.5) {
           run.timeLeft -= CONFIG.HAZARD_PENALTY_SEC;
           run.inv = CONFIG.HAZARD_INV_SEC;
           run.x = clamp(run.x - run.dir * CONFIG.HAZARD_KNOCKBACK, 0, CONFIG.FLOOR_WIDTH);
-          this.emit('hazard', { x: run.x });
+          this.emit('hazard', { x: run.x, y: run.y });
           break;
         }
       }
     }
-    if (layout.bonus && !run.bonus && Math.abs(layout.bonus.x - run.x) <= CONFIG.REACH) { // sablier caché
+    if (layout.bonus && !run.bonus && this.near(run, layout.bonus)) {   // sablier caché
       run.bonus = true;
       run.timeLeft = Math.min(M.time, run.timeLeft + CONFIG.BONUS_TIME_SEC);
-      this.emit('bonus', { x: layout.bonus.x });
+      this.emit('bonus', { x: layout.bonus.x, y: layout.bonus.y });
     }
     if (run.timeLeft <= 0) {
       run.timeLeft = 0;

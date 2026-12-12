@@ -142,9 +142,10 @@ await test('étages : génération déterministe et valide (tous les modes)', ()
         assert(L.stairsX !== L.entryX, 'entrée = escalier');
         for (const st of L.stages) {
           assert(st.items.length <= CONFIG.ITEM_MAX_COUNT, 'trop d\'objets');
-          const xs = st.items.map((i) => i.x).sort((a, b) => a - b);
-          assert(xs.every((x) => x >= CONFIG.ITEM_MIN_X - 1e-9 && x <= CONFIG.ITEM_MAX_X + 1e-9), 'objet hors zone');
-          for (let i = 1; i < xs.length; i++) assert(xs[i] - xs[i - 1] >= CONFIG.ITEM_MIN_GAP - 1e-9, 'objets trop proches');
+          assert(st.items.every((it) => it.x >= CONFIG.ITEM_MIN_X - 1e-9 && it.x <= CONFIG.ITEM_MAX_X + 1e-9), 'objet hors zone');
+          assert(st.items.every((it) => L.platforms.some((p) => p.y === it.y && it.x >= p.x0 && it.x <= p.x1)), 'objet en l\'air');
+          st.items.forEach((a, i) => st.items.forEach((b, j) => { if (i < j && a.y === b.y) assert(Math.abs(a.x - b.x) >= CONFIG.ITEM_MIN_GAP - 1e-9, 'objets trop proches'); }));
+          assert(st.items.every((it) => GameEngine.reachable(L, 0).has(L.platforms.findIndex((p) => p.y === it.y && it.x >= p.x0 && it.x <= p.x1))), 'objet inaccessible depuis le sol');
           if (st.type === 'code') {
             assert(st.code.length === CONFIG.CODE_LEN && st.code.every((d) => d >= 0 && d <= 9), 'code');
             assert(st.items.every((it) => evalExpr(it.text) === st.code[it.pos]), `indice faux : ${st.items.map((i) => i.text)} → ${st.code}`);
@@ -179,6 +180,61 @@ await test('difficulté : début tutoriel, puis tous les types d\'énigmes, dang
   assert(hazardsEarly === 0 && hazardsLate > 0 && darkEarly === 0 && darkLate > 0 && bonus > 0, 'dangers / obscurité / bonus mal répartis');
 });
 
+await test('plateformes : zigzag valide, entrée en haut, tout est atteignable', () => {
+  for (const mode of MODES) {
+    for (const seed of SEEDS) {
+      for (let floor = CONFIG.MODES[mode].floors; floor > 0; floor--) {
+        const L = GameEngine.buildFloor(seed, floor, mode), P = L.platforms;
+        assert(P.length === CONFIG.TIERS + 1 && P[0].y === 0 && P[0].x0 === 0 && P[0].x1 === CONFIG.FLOOR_WIDTH, 'sol');
+        for (let i = 1; i < P.length; i++) {
+          assert(P[i].y - P[i - 1].y === CONFIG.PLATFORM_STEP, 'écart entre niveaux');
+          assert(P[i].x0 >= 0 && P[i].x1 <= CONFIG.FLOOR_WIDTH, 'plateforme hors du monde');
+          if (i > 1) assert(Math.min(P[i].x1, P[i - 1].x1) - Math.max(P[i].x0, P[i - 1].x0) >= 10, `niveaux ${i - 1}/${i} sans recouvrement`);
+        }
+        const top = P[P.length - 1];
+        assert(L.entryY === top.y && L.entryX >= top.x0 && L.entryX <= top.x1, 'entrée hors de la plateforme du haut');
+        assert((top.x0 + top.x1) / 2 < CONFIG.FLOOR_WIDTH / 2 === (L.entryX < CONFIG.FLOOR_WIDTH / 2), 'plateforme du haut du mauvais côté');
+        assert(GameEngine.reachable(L, P.length - 1).size === P.length && GameEngine.reachable(L, 0).size === P.length, 'plateforme inaccessible');
+        assert((P[1].x0 + P[1].x1) / 2 < CONFIG.FLOOR_WIDTH / 2 === (L.stairsX < CONFIG.FLOOR_WIDTH / 2), 'premier niveau loin de l\'escalier');
+      }
+    }
+  }
+});
+
+await test('physique : saut, gravité, atterrissage par le dessus, plateformes à sens unique', () => {
+  const f = findFloor('keys'), L = f.L, P = L.platforms;
+  const settle = (run) => { for (let i = 0; i < 600; i++) GameEngine.update(run, 1 / 60, {}); };
+  // 1. à l'arrivée on est en haut, posé sur la plateforme
+  let run = runAt(f); settle(run);
+  assert(run.grounded && run.y === L.entryY, 'arrivée en haut');
+  // 2. hauteur du saut
+  run = runAt(f); run.x = 50; run.y = 0; run.vy = 0; run.grounded = false; settle(run);
+  assert(run.y === 0 && run.grounded, 'posé au sol');
+  let top = 0; GameEngine.update(run, 1 / 60, { jump: true });
+  for (let i = 0; i < 120; i++) { GameEngine.update(run, 1 / 60, {}); top = Math.max(top, run.y); }
+  const apex = CONFIG.JUMP_V ** 2 / (2 * CONFIG.GRAVITY);
+  assert(Math.abs(top - apex) < 2 && apex > CONFIG.PLATFORM_STEP && apex < 2 * CONFIG.PLATFORM_STEP, `hauteur du saut ${top.toFixed(1)} (attendu ≈ ${apex.toFixed(1)})`);
+  // 3. saut depuis le sol sous le niveau 1 : on traverse la plateforme par en dessous et on se pose dessus
+  run = runAt(f); run.x = (P[1].x0 + P[1].x1) / 2; run.y = 0; run.vy = 0; run.grounded = true;
+  GameEngine.update(run, 1 / 60, { jump: true }); for (let i = 0; i < 120; i++) GameEngine.update(run, 1 / 60, {});
+  assert(run.grounded && run.y === P[1].y, `atterrissage sur le niveau 1 (y=${run.y})`);
+  // 4. le niveau 2 est hors de portée d'un saut depuis le sol
+  run = runAt(f); run.x = (P[2].x0 + P[2].x1) / 2; run.y = 0; run.grounded = true;
+  GameEngine.update(run, 1 / 60, { jump: true }); for (let i = 0; i < 120; i++) GameEngine.update(run, 1 / 60, {});
+  assert(run.y <= P[1].y, 'saut trop haut');
+  // 5. marcher dans le vide fait tomber sur la plateforme du dessous
+  run = runAt(f); settle(run);
+  const dir = L.entryX < 50 ? 1 : -1;
+  for (let i = 0; i < 1500 && run.y === L.entryY; i++) GameEngine.update(run, 1 / 60, dir > 0 ? { right: true } : { left: true });
+  assert(run.y < L.entryY, 'pas de chute au bord');
+  for (let i = 0; i < 300; i++) GameEngine.update(run, 1 / 60, {});
+  assert(run.grounded && P.some((p) => p.y === run.y) && run.y < L.entryY, 'atterrissage après la chute');
+  // 6. les objets d'un autre niveau ne sont pas à portée
+  const it = f.L.stages[0].items[0];
+  run = runAt(f); run.x = it.x; run.y = it.y + CONFIG.PLATFORM_STEP; run.grounded = true;
+  assert(GameEngine.interact(run) === 'nothing', 'objet utilisable depuis un autre niveau');
+});
+
 await test('programme : jamais deux étages de suite avec la même énigme, tous les types utilisés', () => {
   for (const mode of MODES) {
     const M = CONFIG.MODES[mode], seen = new Set();
@@ -205,13 +261,33 @@ await test('programme : jamais deux étages de suite avec la même énigme, tous
 const THINK = { keys: 2, code: 25, levers: 15, combine: 6, simon: 18, lamps: 35, clock: 25, word: 30, suite: 20 };
 const ANSWER = { simon: (st) => st.seq, lamps: (st) => st.presses, clock: (st) => st.answer, word: (st) => st.word, suite: (st) => st.answer };
 function bot(seed, mode) {
-  const run = GameEngine.newRun(seed, mode), dt = 1 / 30;
-  let guard = 0, think = 0;
-  while (run.status === 'playing' && guard++ < 2e6) {
-    const t = GameEngine.nextTarget(run), input = { left: false, right: false };
-    if (Math.abs(t.x - run.x) > CONFIG.REACH * 0.5) { if (t.x > run.x) input.right = true; else input.left = true; }
+  const run = GameEngine.newRun(seed, mode), dt = CONFIG.PHYSICS_STEP;
+  let guard = 0, think = 0, input = { left: false, right: false, jump: false };
+  const toward = (x) => { input.left = x < run.x; input.right = x > run.x; };
+  const path = (edges, from, to) => {                              // plus court chemin de plateformes (largeur d'abord)
+    const prev = new Map([[from, null]]), queue = [from];
+    while (queue.length && !prev.has(to)) { const c = queue.shift(); for (const e of edges[c]) if (!prev.has(e.to)) { prev.set(e.to, { from: c, e }); queue.push(e.to); } }
+    let cur = to, first = null;
+    while (prev.get(cur)) { first = prev.get(cur).e; cur = prev.get(cur).from; }
+    return first;
+  };
+  while (run.status === 'playing' && guard++ < 4e6) {
+    const L = GameEngine.layoutOf(run), t = GameEngine.nextTarget(run), ti = GameEngine.platformAt(L, t.x, t.y);
+    let act = false;
+    if (run.grounded) {
+      const ci = GameEngine.platformAt(L, run.x, run.y);
+      input = { left: false, right: false, jump: false };
+      if (ci === ti) { if (Math.abs(t.x - run.x) > CONFIG.REACH * 0.5) toward(t.x); else act = true; }
+      else {
+        const e = path(GameEngine.navEdges(L), ci, ti);
+        if (e.kind === 'drop') { input.left = e.dir < 0; input.right = e.dir > 0; }
+        else if (Math.abs(run.x - e.x) > 1) toward(e.x);
+        else { input.jump = true; input.left = e.dir < 0; input.right = e.dir > 0; }
+      }
+    }
     GameEngine.update(run, dt, input);
-    if (!input.left && !input.right && run.status === 'playing') {
+    input.jump = false;
+    if (act && run.status === 'playing') {
       const st = GameEngine.layoutOf(run).stages[run.stage], stage0 = run.stage, floor0 = run.floor;
       const r = GameEngine.interact(run);
       if (r === 'keypad') GameEngine.submitCode(run, st.code);
@@ -258,24 +334,24 @@ function runAt({ seed, floor }, mode = 'normal') {
   run.x = GameEngine.layoutOf(run).entryX;
   return run;
 }
-const goto = (run, x) => { run.x = x; };
+const goto = (run, t) => { if (typeof t === 'object') { run.x = t.x; run.y = t.y || 0; } else { run.x = t; run.y = 0; } run.vy = 0; };
 
 await test('énigme leviers : bon ordre ouvre, mauvais levier remet à zéro avec pénalité', () => {
   const f = findFloor('levers'), run = runAt(f), st = f.L.stages[0];
   const lever = (c) => f.L.stages[0].items.find((i) => i.kind === 'lever' && i.c === c);
   const wrong = st.items.find((i) => i.kind === 'lever' && i.c !== st.seq[0]);
-  goto(run, st.seq.length && lever(st.seq[0]).x); GameEngine.interact(run);
+  goto(run, lever(st.seq[0])); GameEngine.interact(run);
   assert(run.prog === 1, 'bon levier');
-  const t0 = run.timeLeft; goto(run, wrong.x); GameEngine.interact(run);
+  const t0 = run.timeLeft; goto(run, wrong); GameEngine.interact(run);
   assert(run.prog === 0 && run.timeLeft === t0 - CONFIG.WRONG_LEVER_PENALTY_SEC, 'mauvais levier');
-  for (const c of st.seq) { goto(run, lever(c).x); GameEngine.interact(run); }
+  for (const c of st.seq) { goto(run, lever(c)); GameEngine.interact(run); }
   assert(run.stage === 1, 'séquence complète');
 });
 
 await test('énigme cadenas : indices, mauvais code pénalisé, bon code ouvre', () => {
   const f = findFloor('code'), run = runAt(f), st = f.L.stages[0];
   assert(GameEngine.codeClues(run).every((c) => c === null), 'indices déjà visibles');
-  goto(run, st.items[0].x); GameEngine.interact(run);
+  goto(run, st.items[0]); GameEngine.interact(run);
   assert(GameEngine.codeClues(run)[st.items[0].pos] === st.items[0].text, 'indice lu');
   goto(run, f.L.stairsX);
   assert(GameEngine.interact(run) === 'keypad', 'cadenas non ouvert à l\'escalier');
@@ -287,13 +363,13 @@ await test('énigme cadenas : indices, mauvais code pénalisé, bon code ouvre',
 await test('énigme combinaison : il faut les deux pièces avant l\'établi', () => {
   const f = findFloor('combine'), run = runAt(f), st = f.L.stages[0];
   const parts = st.items.map((it, i) => ({ ...it, i })).filter((it) => it.kind === 'part'), bench = st.items.find((it) => it.kind === 'bench');
-  goto(run, bench.x);
+  goto(run, bench);
   assert(GameEngine.interact(run) === 'need' && run.stage === 0, 'établi sans pièces');
-  goto(run, parts[0].x); GameEngine.interact(run);
-  goto(run, bench.x);
+  goto(run, parts[0]); GameEngine.interact(run);
+  goto(run, bench);
   assert(GameEngine.interact(run) === 'need', 'établi avec une seule pièce');
-  goto(run, parts[1].x); GameEngine.interact(run);
-  goto(run, bench.x);
+  goto(run, parts[1]); GameEngine.interact(run);
+  goto(run, bench);
   assert(GameEngine.interact(run) === 'craft' && run.stage === 1, 'fabrication');
   goto(run, f.L.stairsX);
   assert(GameEngine.interact(run) === 'descend', 'escalier ouvert');
@@ -324,8 +400,8 @@ await test('énigmes à panneau : mauvaise réponse pénalisée, bonne réponse 
     const f = findFloor(type), run = runAt(f), st = f.L.stages[0];
     let data = null;
     GameEngine.on('panel', (d) => { data = d; });
-    for (const it of st.items.filter((i) => i.kind === 'note' || i.kind === 'rune')) { goto(run, it.x); GameEngine.interact(run); }
-    goto(run, st.items.find((i) => i.kind === 'panel').x);
+    for (const it of st.items.filter((i) => i.kind === 'note' || i.kind === 'rune')) { goto(run, it); GameEngine.interact(run); }
+    goto(run, st.items.find((i) => i.kind === 'panel'));
     assert(GameEngine.interact(run) === 'panel' && data && data.game === type, `${type} : panneau non ouvert`);
     if (type === 'word') assert(data.letters.every(Boolean) && data.length === st.word.length, 'mot : runes lues');
     if (type === 'clock') assert(data.note === st.text, 'horloge : parchemin lu');
@@ -344,7 +420,7 @@ await test('escalier verrouillé, objet unique ramassé une seule fois', () => {
   const f = findFloor('keys'), run = runAt(f);
   goto(run, f.L.stairsX);
   assert(GameEngine.interact(run) === 'locked' && run.floor === f.floor, 'escalier ouvert trop tôt');
-  const it = f.L.stages[0].items[0]; goto(run, it.x);
+  const it = f.L.stages[0].items[0]; goto(run, it);
   assert(GameEngine.interact(run) === 'step' && (run.taken.length === 1 || run.stage === 1), 'ramassage');
 });
 
@@ -361,13 +437,13 @@ await test('dangers et bonus : flammes pénalisent, sablier ajoute du temps', ()
   run.elapsed = 0.01; run.timeLeft = 1000;
   // se placer dans une flamme active
   while (GameEngine.hazardState(h, run.elapsed) !== 2) run.elapsed += 0.05;
-  run.x = h.x; run.bonus = true;
+  run.x = h.x; run.y = 0; run.bonus = true;
   let hit = false; GameEngine.on('hazard', () => { hit = true; });
   const before = run.timeLeft; GameEngine.update(run, 0.01, {});
   assert(hit && run.timeLeft < before - CONFIG.HAZARD_PENALTY_SEC + 1 && run.inv > 0, 'flamme sans effet');
   const t1 = run.timeLeft; GameEngine.update(run, 0.01, {});
   assert(run.timeLeft > t1 - 0.5, 'invulnérabilité absente');
-  const run2 = runAt(found); run2.timeLeft = 100; run2.x = found.L.bonus.x;
+  const run2 = runAt(found); run2.timeLeft = 100; run2.x = found.L.bonus.x; run2.y = found.L.bonus.y;
   GameEngine.update(run2, 0.01, {});
   assert(run2.bonus && run2.timeLeft > 100 + CONFIG.BONUS_TIME_SEC - 1, 'sablier sans effet');
 });
@@ -395,6 +471,8 @@ await test('sauvegarde : migration, valeurs sûres, export/import', () => {
   assert(v2.v === CONFIG.SAVE_VERSION && v2.run === null && v2.best.normal.wins === 0 && v2.scores.normal.length === 0 && v2.settings.music === false && v2.settings.tutorialDone === true, 'migration v2 → v3');
   const v0 = Storage.migrate({ best: { wins: 3 } });
   assert(v0.v === CONFIG.SAVE_VERSION && v0.best.court.lowestFloor === CONFIG.MODES.court.floors, 'sauvegarde sans version');
+  const v3 = Storage.migrate({ v: 3, run: { floor: 5, x: 20 }, best: { normal: { wins: 4, lowestFloor: 2, stars: 3, bestTime: 900 } } });
+  assert(v3.v === CONFIG.SAVE_VERSION && v3.run === null && v3.best.normal.wins === 4 && v3.best.normal.bestTime === 900, 'migration v3 → v4 (records conservés)');
   const bad = normalizeRun({ mode: 'zzz', floor: -5, x: 9999, timeLeft: 'x', taken: [1, 'a', -2, 99], revealed: [1, 0], status: 'zzz', stage: 50 });
   assert(bad.mode === 'normal' && bad.floor === 0 && bad.x === CONFIG.FLOOR_WIDTH && bad.timeLeft === CONFIG.MODES.normal.time, 'normalizeRun (bornes)');
   assert(bad.taken.length === 1 && bad.revealed.length === CONFIG.REVEAL_SLOTS && bad.revealed[0] === true && bad.stage === 3 && bad.status === 'playing', 'normalizeRun (listes)');

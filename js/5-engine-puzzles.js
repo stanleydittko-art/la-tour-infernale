@@ -5,15 +5,19 @@ import { KEY_ITEMS, CONSUMABLE, LEVER_COLORS, PANEL_TYPES, PUZZLE_NAMES } from '
 import { shuffle } from './4-utils.js';
 import { GameEngine } from './5-engine.js';
 
-// Positions réparties sur l'étage, espacées d'au moins ITEM_MIN_GAP, dans un ordre aléatoire.
-export function placeItems(rnd, n) {
-  const lo = CONFIG.ITEM_MIN_X, hi = CONFIG.ITEM_MAX_X, xs = [];
-  for (let tries = 0; xs.length < n && tries < 80; tries++) {
-    const x = lo + rnd() * (hi - lo);
-    if (xs.every((o) => Math.abs(o - x) >= CONFIG.ITEM_MIN_GAP)) xs.push(x);
+// Emplacements des objets : chacun sur une plateforme (x, y, pi = index de la plateforme), espacés d'au moins
+// ITEM_MIN_GAP sur une même plateforme, dans un ordre aléatoire. Repli : alignés au sol.
+export function placeItems(rnd, n, plats) {
+  const lo = CONFIG.ITEM_MIN_X, hi = CONFIG.ITEM_MAX_X, out = [];
+  for (let tries = 0; out.length < n && tries < 160; tries++) {
+    const pi = Math.floor(rnd() * plats.length), p = plats[pi];
+    const a = Math.max(lo, p.x0 + 1), b = Math.min(hi, p.x1 - 1);
+    if (b - a < 4) continue;
+    const x = a + rnd() * (b - a);
+    if (out.every((o) => o.y !== p.y || Math.abs(o.x - x) >= CONFIG.ITEM_MIN_GAP)) out.push({ x, y: p.y, pi });
   }
-  if (xs.length < n) { xs.length = 0; for (let i = 0; i < n; i++) xs.push(lo + ((hi - lo) * i) / (n - 1)); }
-  return shuffle(rnd, xs);
+  if (out.length < n) { out.length = 0; for (let i = 0; i < n; i++) out.push({ x: lo + ((hi - lo) * i) / Math.max(1, n - 1), y: 0, pi: 0 }); }
+  return shuffle(rnd, out);
 }
 
 // Écriture d'un chiffre : 0 = tel quel, 1 = somme, 2 = produit (+ reste).
@@ -29,32 +33,32 @@ function exprFor(rnd, d, level) {
 const atDepth = (list, depth) => list.filter((t) => depth >= t).length;
 
 Object.assign(GameEngine, {
-  genStage(rnd, type, depth, boss) {
+  genStage(rnd, type, depth, boss, plats) {
     const k = depth;
-    if (PANEL_TYPES.includes(type)) return this.genPanelStage(rnd, type, depth, boss);
+    if (PANEL_TYPES.includes(type)) return this.genPanelStage(rnd, type, depth, boss, plats);
     const extra = boss ? CONFIG.BOSS_BONUS : 0;
     if (type === 'keys') {
       const n = 1 + CONFIG.EXTRA_KEY_CHANCE.filter((c) => rnd() < c).length;
-      const xs = placeItems(rnd, n);
-      return { type, items: xs.map((x, i) => ({ kind: i === 0 ? 'key' : KEY_ITEMS[Math.floor(rnd() * KEY_ITEMS.length)], x })) };
+      const ps = placeItems(rnd, n, plats);
+      return { type, items: ps.map((p, i) => ({ kind: i === 0 ? 'key' : KEY_ITEMS[Math.floor(rnd() * KEY_ITEMS.length)], ...p })) };
     }
     if (type === 'code') {
       const level = Math.min(2, atDepth(CONFIG.CODE_EXPR_AT, k) + extra);
       const code = Array.from({ length: CONFIG.CODE_LEN }, () => Math.floor(rnd() * 10));
-      const xs = placeItems(rnd, code.length);
-      return { type, code, items: code.map((d, i) => ({ kind: 'plaque', x: xs[i], pos: i, text: exprFor(rnd, d, level) })) };
+      const ps = placeItems(rnd, code.length, plats);
+      return { type, code, items: code.map((d, i) => ({ kind: 'plaque', ...ps[i], pos: i, text: exprFor(rnd, d, level) })) };
     }
     if (type === 'levers') {
       const len = Math.min(LEVER_COLORS.length, CONFIG.SEQ_BASE + atDepth(CONFIG.SEQ_BONUS_AT, k) + extra);
       const n = Math.min(LEVER_COLORS.length, len + 1);
       const seq = shuffle(rnd, [...Array(n).keys()]).slice(0, len);
-      const xs = placeItems(rnd, n + 1);
-      const items = Array.from({ length: n }, (_, c) => ({ kind: 'lever', x: xs[c], c }));
-      items.push({ kind: 'seq', x: xs[n] });
+      const ps = placeItems(rnd, n + 1, plats);
+      const items = Array.from({ length: n }, (_, c) => ({ kind: 'lever', ...ps[c], c }));
+      items.push({ kind: 'seq', ...ps[n] });
       return { type, seq, items };
     }
-    const xs = placeItems(rnd, 3);                                // combine
-    return { type: 'combine', items: [{ kind: 'part', id: 0, x: xs[0] }, { kind: 'part', id: 1, x: xs[1] }, { kind: 'bench', x: xs[2] }] };
+    const ps = placeItems(rnd, 3, plats);                         // combine
+    return { type: 'combine', items: [{ kind: 'part', id: 0, ...ps[0] }, { kind: 'part', id: 1, ...ps[1] }, { kind: 'bench', ...ps[2] }] };
   },
 
   advance(run, L) {
@@ -70,12 +74,12 @@ Object.assign(GameEngine, {
     if (st) {
       let best = -1, bd = Infinity;
       st.items.forEach((it, i) => {
-        const d = Math.abs(it.x - run.x);
-        if (d <= CONFIG.REACH && d < bd && !(CONSUMABLE.includes(it.kind) && run.taken.includes(i))) { best = i; bd = d; }
+        const d = Math.abs(it.x - run.x) + Math.abs(it.y - run.y) / 2;
+        if (this.near(run, it) && d < bd && !(CONSUMABLE.includes(it.kind) && run.taken.includes(i))) { best = i; bd = d; }
       });
       if (best >= 0) return this.useItem(run, L, st, best);
     }
-    if (Math.abs(L.stairsX - run.x) <= CONFIG.REACH) {
+    if (this.near(run, { x: L.stairsX, y: 0 })) {
       if (!st) return this.descend(run);
       if (st.type === 'code') { this.emit('keypad', {}); return 'keypad'; }
       this.emit('locked', {});
@@ -91,32 +95,32 @@ Object.assign(GameEngine, {
       case 'key': case 'gem': {
         run.taken.push(i);
         const left = st.items.length - run.taken.length;
-        this.emit('step', { kind: it.kind, x: it.x, left });
+        this.emit('step', { kind: it.kind, x: it.x, y: it.y, left });
         if (!left) this.advance(run, L);
         return 'step';
       }
       case 'part':
         run.taken.push(i);
-        this.emit('step', { kind: 'part', x: it.x, left: 2 - run.taken.length });
+        this.emit('step', { kind: 'part', x: it.x, y: it.y, left: 2 - run.taken.length });
         return 'step';
       case 'bench':
-        if (run.taken.length >= 2) { this.emit('craft', { x: it.x }); this.advance(run, L); return 'craft'; }
+        if (run.taken.length >= 2) { this.emit('craft', { x: it.x, y: it.y }); this.advance(run, L); return 'craft'; }
         this.emit('need', {});
         return 'need';
       case 'plaque':
         run.revealed[it.pos] = true;
-        this.emit('clue', { label: `Indice ${['I', 'II', 'III'][it.pos]}`, text: it.text, x: it.x });
+        this.emit('clue', { label: `Indice ${['I', 'II', 'III'][it.pos]}`, text: it.text, x: it.x, y: it.y });
         return 'clue';
       case 'seq':
         run.seen = true;
-        this.emit('sequence', { seq: [...st.seq], x: it.x });
+        this.emit('sequence', { seq: [...st.seq], x: it.x, y: it.y });
         return 'sequence';
       case 'panel': case 'note': case 'rune':
         return this.usePanelItem(run, L, st, i);
       default: {                                                  // lever
         const ok = it.c === st.seq[run.prog];
         if (ok) run.prog += 1; else { run.prog = 0; run.timeLeft = Math.max(1, run.timeLeft - CONFIG.WRONG_LEVER_PENALTY_SEC); }
-        this.emit('lever', { ok, x: it.x, c: it.c, prog: run.prog, need: st.seq.length });
+        this.emit('lever', { ok, x: it.x, y: it.y, c: it.c, prog: run.prog, need: st.seq.length });
         if (ok && run.prog >= st.seq.length) this.advance(run, L);
         return 'lever';
       }
@@ -132,8 +136,7 @@ Object.assign(GameEngine, {
       this.emit('won', { elapsed: run.elapsed, stars: this.stars(run) });
       return 'won';
     }
-    const L = this.layoutOf(run);
-    run.x = L.entryX;
+    const L = this.enterFloor(run);
     this.emit('descend', { floor: run.floor, boss: L.boss, dark: L.dark });
     return 'descend';
   },
@@ -162,9 +165,9 @@ Object.assign(GameEngine, {
   // Prochain objectif : { x, kind }.
   nextTarget(run) {
     const L = this.layoutOf(run), st = L.stages[run.stage];
-    const stairs = { x: L.stairsX, kind: 'stairs' };
+    const stairs = { x: L.stairsX, y: 0, kind: 'stairs' };
     if (!st) return stairs;
-    const nearest = (list) => list.reduce((a, b) => (Math.abs(a.x - run.x) <= Math.abs(b.x - run.x) ? a : b));
+    const nearest = (list) => list.reduce((a, b) => (Math.abs(a.x - run.x) + Math.abs(a.y - run.y) <= Math.abs(b.x - run.x) + Math.abs(b.y - run.y) ? a : b));
     const items = st.items.map((it, i) => ({ ...it, i }));
     if (st.type === 'keys') return nearest(items.filter((it) => !run.taken.includes(it.i)));
     if (st.type === 'code') {

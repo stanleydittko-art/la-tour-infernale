@@ -1,8 +1,8 @@
 // 1-config.js — constantes et équilibrage. Aucun nombre magique ailleurs.
 export const CONFIG = {
   MODE: 'DEV',                 // 'DEV' (récompenses directes) | 'COMMERCIAL' (via EffortBridge)
-  VERSION: '0.3.1',            // numéro affiché dans le menu
-  SAVE_VERSION: 3,
+  VERSION: '0.4.0',            // numéro affiché dans le menu
+  SAVE_VERSION: 4,
   SAVE_KEY: 'tour-infernale-save',
 
   DEFAULT_MODE: 'normal',
@@ -23,7 +23,20 @@ export const CONFIG = {
   ITEM_MAX_COUNT: 6,
 
   PLAYER_SPEED: 18,            // unités / seconde
-  REACH: 5,                    // portée d'interaction
+  REACH: 5,                    // portée d'interaction (horizontale)
+  REACH_Y: 14,                 // portée d'interaction (verticale)
+
+  // Verticalité : on arrive en haut de la tour et on descend de plateforme en plateforme jusqu'à l'escalier (en bas)
+  WORLD_H: 150,                // hauteur du monde (unités)
+  TIERS: 4,                    // nombre d'étages de plateformes au-dessus du sol
+  PLATFORM_STEP: 28,           // écart vertical entre deux niveaux
+  PLATFORM_W: [54, 62],        // largeur d'une plateforme
+  PLATFORM_M: [2, 6],          // marge entre une plateforme et le mur
+  GRAVITY: 230,                // unités / s²
+  JUMP_V: 128,                 // vitesse initiale du saut (hauteur max ≈ 35)
+  JUMP_UP_MAX: 31,             // plus grande marche franchissable en sautant (pour le programme de test / graphe)
+  JUMP_GAP_X: 8,               // plus grand vide horizontal franchissable en sautant
+  PHYSICS_STEP: 1 / 60,
 
   // Énigmes
   EXTRA_KEY_CHANCE: [0.5, 0.2],
@@ -55,6 +68,7 @@ export const CONFIG = {
   HAZARD_FROM_THEME: 4,
   HAZARD_X: [30, 70],
   HAZARD_WIDTH: 6,
+  HAZARD_HEIGHT: 12,           // les flammes ne touchent que sous cette hauteur : on peut sauter par-dessus
   HAZARD_PERIOD: [3, 4],
   HAZARD_ON_SEC: 1.2,
   HAZARD_WARN_SEC: 0.7,

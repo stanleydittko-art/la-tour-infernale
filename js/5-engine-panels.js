@@ -57,49 +57,49 @@ function genSuite(rnd, level) {
 Object.assign(GameEngine, {
   lampsToggle,
 
-  genPanelStage(rnd, type, depth, boss) {
+  genPanelStage(rnd, type, depth, boss, plats) {
     const extra = boss ? CONFIG.BOSS_BONUS : 0;
     const level = Math.min(2, CONFIG.PANEL_LEVEL_AT.filter((t) => depth >= t).length + extra);
-    const panel = (x) => ({ kind: 'panel', x });
+    const panel = (p) => ({ kind: 'panel', ...p });
     if (type === 'simon') {
       const seq = Array.from({ length: lerpInt(CONFIG.SIMON_LEN, depth, extra) }, () => Math.floor(rnd() * 4));
-      return { type, seq, items: [panel(placeItems(rnd, 1)[0])] };
+      return { type, seq, items: [panel(placeItems(rnd, 1, plats)[0])] };
     }
     if (type === 'lamps') {
       const presses = shuffle(rnd, [...Array(GRID * GRID).keys()]).slice(0, lerpInt(CONFIG.LAMPS_PRESSES, depth, extra));
       let grid = Array(GRID * GRID).fill(true);
       for (const p of presses) grid = lampsToggle(grid, p);
       if (grid.every(Boolean)) { grid = lampsToggle(grid, presses[0]); presses.shift(); }   // jamais déjà résolu
-      return { type, grid, presses, items: [panel(placeItems(rnd, 1)[0])] };
+      return { type, grid, presses, items: [panel(placeItems(rnd, 1, plats)[0])] };
     }
     if (type === 'clock') {
-      const xs = placeItems(rnd, 2), c = genClock(rnd, level);
-      return { type, answer: c.answer, text: c.text, items: [{ kind: 'note', x: xs[0] }, panel(xs[1])] };
+      const ps = placeItems(rnd, 2, plats), c = genClock(rnd, level);
+      return { type, answer: c.answer, text: c.text, items: [{ kind: 'note', ...ps[0] }, panel(ps[1])] };
     }
     if (type === 'word') {
       const len = depth >= CONFIG.WORD5_AT || boss ? 5 : 4, list = WORDS[len];
       const word = list[Math.floor(rnd() * list.length)];
       let letters = shuffle(rnd, word.split(''));
       for (let t = 0; t < 20 && letters.join('') === word; t++) letters = shuffle(rnd, word.split(''));
-      const xs = placeItems(rnd, len + 1);
-      const items = letters.map((letter, pos) => ({ kind: 'rune', x: xs[pos], pos, letter }));
-      items.push(panel(xs[len]));
+      const ps = placeItems(rnd, len + 1, plats);
+      const items = letters.map((letter, pos) => ({ kind: 'rune', ...ps[pos], pos, letter }));
+      items.push(panel(ps[len]));
       return { type, word, letters, items };
     }
     const s = genSuite(rnd, level);                                // suite
-    return { type: 'suite', terms: s.terms, answer: s.answer, items: [panel(placeItems(rnd, 1)[0])] };
+    return { type: 'suite', terms: s.terms, answer: s.answer, items: [panel(placeItems(rnd, 1, plats)[0])] };
   },
 
   usePanelItem(run, L, st, i) {
     const it = st.items[i];
     if (it.kind === 'note') {
       run.seen = true;
-      this.emit('note', { text: st.text, x: it.x });
+      this.emit('note', { text: st.text, x: it.x, y: it.y });
       return 'note';
     }
     if (it.kind === 'rune') {
       run.revealed[it.pos] = true;
-      this.emit('clue', { label: `Rune ${it.pos + 1}`, text: it.letter, x: it.x });
+      this.emit('clue', { label: `Rune ${it.pos + 1}`, text: it.letter, x: it.x, y: it.y });
       return 'clue';
     }
     this.emit('panel', this.panelData(run));
@@ -141,7 +141,7 @@ Object.assign(GameEngine, {
 
   // Objectif suivant pour les énigmes à panneau.
   panelTarget(run, st, items) {
-    const nearest = (list) => list.reduce((a, b) => (Math.abs(a.x - run.x) <= Math.abs(b.x - run.x) ? a : b));
+    const nearest = (list) => list.reduce((a, b) => (Math.abs(a.x - run.x) + Math.abs(a.y - run.y) <= Math.abs(b.x - run.x) + Math.abs(b.y - run.y) ? a : b));
     const panel = items.find((it) => it.kind === 'panel');
     if (st.type === 'clock') return run.seen ? panel : items.find((it) => it.kind === 'note');
     if (st.type === 'word') {

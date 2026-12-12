@@ -5,12 +5,14 @@ import { state, Storage } from './3-state.js';
 import { Sfx, Music, Haptic, dayNumber } from './4-utils.js';
 import { GameEngine, modeOf } from './5-engine.js';
 import './5-engine-puzzles.js';
+import './5-engine-panels.js';
 import { EffortBridge } from './6-bridge.js';
 import { Fx } from './7-fx.js';
 import { UI } from './8-ui.js';
 import { input, bindControls } from './8-ui-controls.js';
 import { bindSaveDialog } from './8-ui-save.js';
 import { Panels, bindPanels, bindSettings } from './8-ui-panels.js';
+import { Games, bindGames } from './8-ui-games.js';
 
 let paused = false;
 let lastTime = 0;
@@ -19,7 +21,7 @@ let saveTimer = 0;
 const $ = (id) => document.getElementById(id);
 const playing = () => UI.current === 'game' && !paused && state.run && state.run.status === 'playing';
 
-function goMenu() { paused = false; UI.setPaused(false); Music.stop(); Panels.hideSequence(); Panels.closeKeypad(); UI.menu(state); }
+function goMenu() { paused = false; UI.setPaused(false); Music.stop(); Panels.hideSequence(); Panels.closeKeypad(); Games.close(); UI.menu(state); }
 
 function enterGame() {
   paused = false;
@@ -64,21 +66,25 @@ function finish(won) {
   }
   Music.stop();
   Panels.closeKeypad();
+  Games.close();
   Storage.save();
   setTimeout(() => UI.end(won, run, starCount, record), won ? 600 : 300);
 }
 
 // --- Événements du moteur → effets, sons, vibrations, messages ---
-const ROMAN = ['I', 'II', 'III'];
 GameEngine.on('step', ({ kind, x, left }) => {
   Fx.burst(x, ITEM_KINDS[kind].color); Fx.text(x, ITEM_KINDS[kind].label, ITEM_KINDS[kind].color);
   Sfx.play('step'); Haptic.vibrate(20);
   UI.toast(`${ITEM_KINDS[kind].done}${left > 0 ? ` Encore ${left}…` : ''}`);
 });
-GameEngine.on('clue', ({ pos, text, x }) => {
-  Fx.text(x, `Indice ${ROMAN[pos]}`, '#c9c2dd'); Sfx.play('clue'); Haptic.vibrate(15);
-  UI.toast(`Indice ${ROMAN[pos]} : ${text}`, 3000);
+GameEngine.on('clue', ({ label, text, x }) => {
+  Fx.text(x, label, '#c9c2dd'); Sfx.play('clue'); Haptic.vibrate(15);
+  UI.toast(`${label} : ${text}`, 3000);
 });
+GameEngine.on('note', ({ text, x }) => { Fx.text(x, 'Parchemin', '#e8d9a8'); Sfx.play('clue'); UI.toast(text, 6000); });
+GameEngine.on('panel', (data) => { Sfx.play('clue'); Games.open(data, (payload) => GameEngine.submitPanel(state.run, payload)); });
+GameEngine.on('solved', () => { Sfx.play('craft'); Haptic.vibrate([20, 30, 20]); });
+GameEngine.on('wrongpanel', () => { Sfx.play('wrong'); Haptic.vibrate(60); });
 GameEngine.on('sequence', ({ seq, x }) => {
   Panels.showSequence(seq); Fx.text(x, 'Mémorise !', '#c9c2dd'); Sfx.play('clue'); UI.toast('Mémorise l\'ordre des leviers !', 2000);
 });
@@ -163,6 +169,7 @@ function init() {
   bindControls({ onAction, onHint, onPause: () => setPaused(!paused) });
   bindSaveDialog({ onImported: () => { bindSettingsState(); UI.menu(state); } });
   bindPanels({ onSubmitCode });
+  bindGames();
   bindSettings();
 
   $('btn-new').addEventListener('click', () => startNew('normal'));

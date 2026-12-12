@@ -90,6 +90,24 @@ function shape(c, idx, x, y, r) {
   c.fill();
 }
 
+// Panneaux des mini-jeux : l'icône dépend de l'énigme.
+function drawPanel(c, x, type, t) {
+  const y = GY - 52;
+  c.fillStyle = '#1b1530'; c.fillRect(x - 15, y, 30, 34);
+  c.strokeStyle = '#7fd1ff'; c.lineWidth = 1.5; c.strokeRect(x - 15, y, 30, 34);
+  if (type === 'simon') {
+    for (let k = 0; k < 4; k++) { c.fillStyle = LEVER_COLORS[k].color; c.fillRect(x - 12 + (k % 2) * 13, y + 3 + Math.floor(k / 2) * 15, 11, 13); }
+  } else if (type === 'lamps') {
+    for (let k = 0; k < 9; k++) { c.fillStyle = (k + Math.floor(t * 2)) % 3 ? '#f2c14e' : '#4a3d1f'; c.beginPath(); c.arc(x - 8 + (k % 3) * 8, y + 8 + Math.floor(k / 3) * 9, 3, 0, Math.PI * 2); c.fill(); }
+  } else if (type === 'clock') {
+    c.fillStyle = '#e8e2f5'; c.beginPath(); c.arc(x, y + 17, 12, 0, Math.PI * 2); c.fill();
+    c.strokeStyle = '#14101c'; c.lineWidth = 2; c.beginPath(); c.moveTo(x, y + 17); c.lineTo(x, y + 9); c.moveTo(x, y + 17); c.lineTo(x + 7, y + 20); c.stroke();
+  } else {
+    c.fillStyle = '#e8e2f5'; c.font = 'bold 18px system-ui, sans-serif'; c.textAlign = 'center';
+    c.fillText(type === 'word' ? 'Abc' : '?', x, y + 24);
+  }
+}
+
 function drawItem(c, it, i, run, st, t) {
   const x = it.x * UX, y = GY - 10 + Math.sin(t * 3 + it.x) * 2;
   const gold = ITEM_KINDS.key.color;
@@ -120,6 +138,18 @@ function drawItem(c, it, i, run, st, t) {
       c.fillStyle = '#555'; c.fillRect(x - 8, GY - 6, 16, 6);
       c.strokeStyle = '#999'; c.beginPath(); c.moveTo(x, GY - 6); c.lineTo(x + Math.sin(a) * 16, GY - 6 - Math.cos(a) * 16); c.stroke();
       c.fillStyle = LEVER_COLORS[it.c].color; shape(c, it.c, x + Math.sin(a) * 16, GY - 6 - Math.cos(a) * 16, 4);
+      break;
+    }
+    case 'panel': drawPanel(c, x, st.type, t); break;
+    case 'note':
+      c.fillStyle = run.seen ? '#a89c7a' : '#e8d9a8'; c.fillRect(x - 9, GY - 46, 18, 24);
+      c.fillStyle = '#6b5a3a'; for (let k = 0; k < 4; k++) c.fillRect(x - 6, GY - 42 + k * 5, 12, 1.5);
+      break;
+    case 'rune': {
+      const read = run.revealed[it.pos];
+      c.fillStyle = read ? '#5a4a78' : '#7a68a0'; c.beginPath(); c.arc(x, GY - 14, 11, 0, Math.PI * 2); c.fill();
+      c.fillStyle = '#f1ecf8'; c.font = 'bold 13px system-ui, sans-serif'; c.textAlign = 'center';
+      c.fillText(read ? it.letter : '?', x, GY - 10);
       break;
     }
     case 'bench':

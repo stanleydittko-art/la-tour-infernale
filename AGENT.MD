@@ -9,10 +9,10 @@ Le propriétaire travaille **100 % sur smartphone via GitHub** : clarté, écono
 ## 1. Identité & vision produit
 
 * **Nom :** La Tour Infernale — escape game chronométré.
-* **Univers :** une tour infernale de 150 étages (des Combles aux Abysses). Vocabulaire : étage, escalier, clé, levier, indice. Textes en français.
+* **Univers :** une tour infernale de 60 étages (des Combles aux Abysses). Vocabulaire : étage, escalier, clé, levier, indice. Textes en français.
 * **Cible :** tout public, smartphones iOS/Android et iPad, en **PWA hors-ligne**.
-* **Cœur du jeu :** un petit personnage se déplace dans chaque étage (vue de côté), trouve les objets (clés, leviers) pour ouvrir l'escalier et descendre. Objectif : atteindre l'étage 0 en **45 minutes**.
-* **Évolution future :** vraies énigmes, dangers, modes de jeu, monétisation via `EffortBridge`, sans réécrire le moteur (voir `docs/feuille_de_route.md`).
+* **Cœur du jeu :** un petit personnage se déplace dans chaque étage (vue de côté), résout une énigme par étage (objets, cadenas à code, leviers, établi) pour ouvrir l'escalier et descendre. Objectif : atteindre l'étage 0 en **45 minutes** (modes : complet, court 15 min, défi du jour).
+* **Évolution future :** nouvelles énigmes et ambiances, monétisation via `EffortBridge`, sans réécrire le moteur (voir `docs/feuille_de_route.md`).
 * **Jeu non éducatif :** les règles « questions / exercices » de ce fichier ne s'appliquent pas.
 
 ---
@@ -137,7 +137,7 @@ En **français**, **5 puces maximum** :
 
 ## Point de reprise
 
-* Build : 1 — squelette jouable (PWA, moteur, 150 étages, chrono 45 min, indices, sauvegarde, tests, CI).
-* Fichiers JS : `1-config` … `9-main` (+ `8-ui-controls`, `8-ui-save`). `node tests/run.js` : 14 tests OK.
-* À faire par le propriétaire : activer GitHub Pages (branche `main`, racine) puis tester sur téléphone.
-* Prochaine étape : build 2 — vraies énigmes (code, ordre de leviers…), voir `docs/feuille_de_route.md`.
+* Build : 2 — 60 étages, énigmes (cadenas, leviers, établi), gardiens, flammes, sabliers, étages sombres, modes (complet / court / défi du jour), étoiles, records, musique, vibrations, tutoriel.
+* Fichiers JS : `1-config` … `9-main` (+ `5-engine-puzzles`, `7-fx-scene`, `8-ui-controls`, `8-ui-save`, `8-ui-panels`). `node tests/run.js` : 22 tests OK. Sauvegarde : `SAVE_VERSION` 2.
+* Workflow : pousser sur la branche de travail ET sur `main` (GitHub Pages publie `main`). Incrémenter `CACHE_NAME` dans `sw.js` à chaque changement de fichiers.
+* Prochaine étape : équilibrer d'après des parties réelles sur téléphone, puis nouvelles énigmes (voir `docs/feuille_de_route.md`).

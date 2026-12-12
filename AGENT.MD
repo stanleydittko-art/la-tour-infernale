@@ -1,19 +1,19 @@
-# AGENT.md — Règles de développement pour [NOM DU JEU]
+# AGENT.md — Règles de développement pour La Tour Infernale
 
-Ce fichier définit les règles que tout agent IA **DOIT** suivre pour développer **[NOM DU JEU]**.
+Ce fichier définit les règles que tout agent IA **DOIT** suivre pour développer **La Tour Infernale**.
 Le propriétaire travaille **100 % sur smartphone via GitHub** : clarté, économie de jetons et stabilité du code passent avant tout.
-(Modèle repris de ManaLab : remplace les [crochets] et supprime ce qui ne s'applique pas.)
+(Modèle repris de ManaLab, adapté à ce jeu.)
 
 ---
 
 ## 1. Identité & vision produit
 
-* **Nom :** [NOM DU JEU] — [sous-titre].
-* **Univers :** [décris l'ambiance, le vocabulaire propre au jeu, l'orthographe à respecter].
-* **Cible :** [public, appareils (iPad / smartphones iOS-Android), contexte (classe, maison)], en **PWA hors-ligne**.
-* **Cœur du jeu :** [la mécanique centrale en 2-3 lignes].
-* **Évolution future :** [monétisation, modes, etc.] sans réécrire le moteur.
-* **Principe pédagogique (si jeu éducatif) :** chaque mécanique doit faire *utiliser* la notion dans le jeu (choisir, comparer, calculer pour agir), jamais un quiz plaqué.
+* **Nom :** La Tour Infernale — escape game chronométré.
+* **Univers :** une tour infernale de 150 étages (des Combles aux Abysses). Vocabulaire : étage, escalier, clé, levier, indice. Textes en français.
+* **Cible :** tout public, smartphones iOS/Android et iPad, en **PWA hors-ligne**.
+* **Cœur du jeu :** un petit personnage se déplace dans chaque étage (vue de côté), trouve les objets (clés, leviers) pour ouvrir l'escalier et descendre. Objectif : atteindre l'étage 0 en **45 minutes**.
+* **Évolution future :** vraies énigmes, dangers, modes de jeu, monétisation via `EffortBridge`, sans réécrire le moteur (voir `docs/feuille_de_route.md`).
+* **Jeu non éducatif :** les règles « questions / exercices » de ce fichier ne s'appliquent pas.
 
 ---
 
@@ -33,7 +33,7 @@ Le propriétaire travaille **100 % sur smartphone via GitHub** : clarté, écono
 Fichiers numérotés par ordre de dépendance : **un module n'importe jamais un module situé plus bas dans la liste.**
 
 ```text
-[jeu]/
+la-tour-infernale/
 ├── AGENT.md          # Source de vérité (ce fichier)
 ├── CLAUDE.md         # Pointe vers AGENT.md + « node tests/run.js doit passer »
 ├── index.html        # Squelette minimal + balises PWA iOS/Android
@@ -137,5 +137,7 @@ En **français**, **5 puces maximum** :
 
 ## Point de reprise
 
-* Build : 0 — dépôt vide.
-* Prochaine étape : squelette (checklist §8).
+* Build : 1 — squelette jouable (PWA, moteur, 150 étages, chrono 45 min, indices, sauvegarde, tests, CI).
+* Fichiers JS : `1-config` … `9-main` (+ `8-ui-controls`, `8-ui-save`). `node tests/run.js` : 14 tests OK.
+* À faire par le propriétaire : activer GitHub Pages (branche `main`, racine) puis tester sur téléphone.
+* Prochaine étape : build 2 — vraies énigmes (code, ordre de leviers…), voir `docs/feuille_de_route.md`.

@@ -176,10 +176,24 @@ function init() {
   document.addEventListener('visibilitychange', () => { if (document.hidden) { setPaused(true); Storage.save(); } });
 
   if ('serviceWorker' in navigator && /^https?:$/.test(location.protocol)) {
+    const hadController = !!navigator.serviceWorker.controller;
     navigator.serviceWorker.register('sw.js').catch(() => {});
+    // Une nouvelle version vient de s'installer : on recharge si on est dans le menu (jamais en pleine partie).
+    navigator.serviceWorker.addEventListener('controllerchange', () => { if (hadController && UI.current === 'menu') location.reload(); });
   }
+  $('btn-update').addEventListener('click', forceUpdate);
   goMenu();
   requestAnimationFrame((t) => { lastTime = t; frame(t); });
+}
+
+// Supprime service worker et caches du jeu, puis recharge (la sauvegarde n'est pas touchée).
+async function forceUpdate() {
+  $('btn-update').textContent = 'Mise à jour…';
+  try {
+    if ('serviceWorker' in navigator) for (const r of await navigator.serviceWorker.getRegistrations()) await r.unregister();
+    if (globalThis.caches) for (const k of await caches.keys()) await caches.delete(k);
+  } catch { /* on recharge quand même */ }
+  location.reload();
 }
 
 // Après un import de sauvegarde, réapplique les réglages son / musique / vibrations.

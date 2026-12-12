@@ -1,10 +1,10 @@
-// 7-fx.js — rendu Canvas (scène, personnage, particules, textes flottants).
+// 7-fx.js — rendu Canvas : orchestration, personnage animé, étages sombres, particules, secousses.
 import { CONFIG } from './1-config.js';
-import { STEP_TYPES, themeFor } from './2-data.js';
-import { GameEngine } from './5-engine.js';
+import { themeFor } from './2-data.js';
+import { GameEngine, modeOf } from './5-engine.js';
+import { UX, drawRoom, drawStairs, drawItems, drawHazards, drawBonus } from './7-fx-scene.js';
 
-const UX = CONFIG.STAGE_W / CONFIG.FLOOR_WIDTH;   // unités logiques → pixels
-const GY = CONFIG.GROUND_Y;
+const GY = CONFIG.GROUND_Y, W = CONFIG.STAGE_W, H = CONFIG.STAGE_H;
 
 export const Fx = {
   ctx: null,
@@ -12,11 +12,11 @@ export const Fx = {
   texts: [],
   flash: 0,
   flashColor: '#fff',
+  shake: 0,
   t: 0,
 
   init(canvas) {
     this.ctx = canvas.getContext('2d');
-    this.ctx.setTransform(CONFIG.STAGE_SCALE, 0, 0, CONFIG.STAGE_SCALE, 0, 0);
   },
 
   burst(x, color, n = 14) {
@@ -25,77 +25,62 @@ export const Fx = {
       this.particles.push({ x: x * UX, y: GY - 20, vx: Math.cos(a) * v, vy: Math.sin(a) * v - 30, life: 0.7, color });
     }
   },
-  text(x, str, color = '#fff') { this.texts.push({ x: x * UX, y: GY - 44, str, color, life: 1.2 }); },
+  text(x, str, color = '#fff') { this.texts.push({ x: x * UX, y: GY - 56, str, color, life: 1.4 }); },
   flashScreen(color = '#fff') { this.flash = 0.6; this.flashColor = color; },
+  shakeScreen(sec = 0.35) { this.shake = sec; },
 
   draw(run, dt) {
     const c = this.ctx;
     if (!c || !run) return;
     this.t += dt;
-    const layout = GameEngine.buildFloor(run.seed, run.floor);
-    const th = themeFor(run.floor);
-    this.drawRoom(c, th);
-    this.drawStairs(c, layout, run, th);
-    layout.steps.forEach((s, i) => { if (!run.done.includes(i)) this.drawStep(c, s); });
+    c.setTransform(CONFIG.STAGE_SCALE, 0, 0, CONFIG.STAGE_SCALE, 0, 0);
+    c.clearRect(0, 0, W, H);
+    if (this.shake > 0) { this.shake = Math.max(0, this.shake - dt); c.translate((Math.random() - 0.5) * 8, (Math.random() - 0.5) * 8); }
+    const L = GameEngine.layoutOf(run), th = themeFor(run.floor, modeOf(run.mode).floors);
+    drawRoom(c, th, this.t);
+    drawStairs(c, L, run, th, this.t);
+    drawItems(c, L, run, this.t);
+    drawHazards(c, L, run, this.t);
+    drawBonus(c, L, run, this.t);
     this.drawPlayer(c, run);
-    if (run.hintT > 0 && run.status === 'playing') this.drawHint(c, GameEngine.nextTarget(run));
+    if (L.dark) this.drawDark(c, run);
+    if (L.boss) this.drawBoss(c);
+    if (run.hintT > 0 && run.status === 'playing') this.drawHint(c, GameEngine.nextTarget(run).x);
     this.drawParticles(c, dt);
   },
 
-  drawRoom(c, th) {
-    c.fillStyle = th.wall; c.fillRect(0, 0, CONFIG.STAGE_W, GY);
-    c.strokeStyle = th.brick; c.lineWidth = 2;
-    for (let row = 0, y = 0; y < GY; row++, y += 20) {
-      c.beginPath(); c.moveTo(0, y); c.lineTo(CONFIG.STAGE_W, y);
-      for (let x = (row % 2) * 20; x < CONFIG.STAGE_W; x += 40) { c.moveTo(x, y); c.lineTo(x, y + 20); }
-      c.stroke();
-    }
-    // meurtrière lumineuse
-    const glow = 0.5 + 0.2 * Math.sin(this.t * 2);
-    c.fillStyle = th.accent; c.globalAlpha = glow;
-    c.fillRect(CONFIG.STAGE_W / 2 - 4, 30, 8, 36); c.globalAlpha = 1;
-    c.fillStyle = th.floor; c.fillRect(0, GY, CONFIG.STAGE_W, CONFIG.STAGE_H - GY);
-    c.fillStyle = th.accent; c.globalAlpha = 0.5; c.fillRect(0, GY, CONFIG.STAGE_W, 2); c.globalAlpha = 1;
-  },
-
-  drawStairs(c, layout, run, th) {
-    const x = layout.stairsX * UX, unlocked = run.done.length >= layout.steps.length;
-    c.fillStyle = '#07040c'; c.fillRect(x - 18, GY - 52, 36, 52);               // encadrement
-    c.fillStyle = unlocked ? th.accent : '#3a2c55';
-    for (let i = 0; i < 5; i++) c.fillRect(x - 15 + i * 4, GY - 10 - i * 8, 30 - i * 4, 4); // marches
-    if (!unlocked) {
-      c.fillStyle = '#e05252'; c.fillRect(x - 14, GY - 30, 28, 6);               // barre verrouillée
-      c.fillStyle = '#f2c14e'; c.fillRect(x - 4, GY - 36, 8, 12);                // cadenas
-    } else {
-      c.globalAlpha = 0.25 + 0.15 * Math.sin(this.t * 4); c.fillStyle = th.accent;
-      c.fillRect(x - 18, GY - 52, 36, 52); c.globalAlpha = 1;
-    }
-  },
-
-  drawStep(c, s) {
-    const x = s.x * UX, y = GY - 10 + Math.sin(this.t * 3 + s.x) * 2, col = STEP_TYPES[s.type].color;
-    c.fillStyle = col; c.strokeStyle = col; c.lineWidth = 3;
-    if (s.type === 'key') {
-      c.beginPath(); c.arc(x - 5, y - 6, 5, 0, Math.PI * 2); c.stroke();
-      c.fillRect(x, y - 8, 12, 3); c.fillRect(x + 8, y - 5, 3, 5);
-    } else {
-      c.fillStyle = '#555'; c.fillRect(x - 8, y - 2, 16, 6);
-      c.beginPath(); c.moveTo(x, y - 2); c.lineTo(x + 8, y - 18); c.stroke();
-      c.beginPath(); c.arc(x + 8, y - 18, 3.5, 0, Math.PI * 2); c.fill();
-    }
-  },
-
+  // Personnage : respiration à l'arrêt, balancement des bras et jambes en marchant, clignement des yeux.
   drawPlayer(c, run) {
-    const x = run.x * UX, sw = run.moving ? Math.sin(run.walk * 12) * 4 : 0, d = run.dir;
-    c.fillStyle = '#2b2236';                                                    // jambes
-    c.fillRect(x - 5 + sw, GY - 8, 4, 8); c.fillRect(x + 1 - sw, GY - 8, 4, 8);
-    c.fillStyle = '#4aa3df'; c.fillRect(x - 6, GY - 22, 12, 15);                // corps
-    c.fillStyle = '#f2d1b0'; c.beginPath(); c.arc(x, GY - 28, 6, 0, Math.PI * 2); c.fill(); // tête
-    c.fillStyle = '#14101c'; c.fillRect(x + d * 2.5 - 1, GY - 30, 2, 3);        // œil
+    if (run.inv > 0 && Math.floor(this.t * 20) % 2) return;                         // clignote si touché
+    const x = run.x * UX, d = run.dir, w = run.moving ? Math.sin(run.walk * 12) : 0;
+    const bob = run.moving ? Math.abs(w) * 1.5 : Math.sin(this.t * 2.5) * 0.6, y = GY - bob;
+    c.fillStyle = '#2b2236';                                                         // jambes
+    c.fillRect(x - 5 + w * 4, y - 8, 4, 8); c.fillRect(x + 1 - w * 4, y - 8, 4, 8);
+    c.fillStyle = '#4aa3df'; c.fillRect(x - 6, y - 22, 12, 15);                      // corps
+    c.fillStyle = '#e05252'; c.fillRect(x - 6, y - 22, 12, 3);                       // écharpe
+    c.fillRect(x - d * 9 - (d > 0 ? 0 : 3), y - 21 + w * 1.5, 3, 5);
+    c.fillStyle = '#3b86b8'; c.fillRect(x + d * 4 - 2 - w * 3 * d, y - 19, 4, 8);    // bras
+    c.fillStyle = '#f2d1b0'; c.beginPath(); c.arc(x, y - 28, 6, 0, Math.PI * 2); c.fill(); // tête
+    if (Math.floor(this.t * 1.7) % 7 !== 0) { c.fillStyle = '#14101c'; c.fillRect(x + d * 2.5 - 1, y - 30, 2, 3); }
+  },
+
+  // Étage sombre : seule une zone autour du personnage est éclairée.
+  drawDark(c, run) {
+    const x = run.x * UX, y = GY - 20, r = CONFIG.LIGHT_RADIUS * (1 + 0.03 * Math.sin(this.t * 6));
+    const g = c.createRadialGradient(x, y, r * 0.3, x, y, r);
+    g.addColorStop(0, 'rgba(0,0,0,0)'); g.addColorStop(1, 'rgba(0,0,0,0.93)');
+    c.fillStyle = g; c.fillRect(0, 0, W, H);
+  },
+
+  drawBoss(c) {
+    c.strokeStyle = '#ff3d3d'; c.lineWidth = 4; c.globalAlpha = 0.5 + 0.3 * Math.sin(this.t * 4);
+    c.strokeRect(2, 2, W - 4, H - 4); c.globalAlpha = 1;
+    c.fillStyle = '#ff6b6b'; c.font = 'bold 11px system-ui, sans-serif'; c.textAlign = 'center';
+    c.fillText('SALLE DU GARDIEN', W / 2, 14);
   },
 
   drawHint(c, targetX) {
-    const x = targetX * UX, y = GY - 62 + Math.sin(this.t * 6) * 4;
+    const x = targetX * UX, y = GY - 66 + Math.sin(this.t * 6) * 4;
     c.fillStyle = '#fff';
     c.beginPath(); c.moveTo(x - 8, y - 10); c.lineTo(x + 8, y - 10); c.lineTo(x, y + 2); c.closePath(); c.fill();
   },
@@ -112,8 +97,7 @@ export const Fx = {
       t.y -= 18 * dt; c.globalAlpha = Math.min(1, t.life * 2); c.fillStyle = t.color; c.fillText(t.str, t.x, t.y);
     }
     if (this.flash > 0) {
-      c.globalAlpha = this.flash; c.fillStyle = this.flashColor;
-      c.fillRect(0, 0, CONFIG.STAGE_W, CONFIG.STAGE_H);
+      c.globalAlpha = this.flash; c.fillStyle = this.flashColor; c.fillRect(0, 0, W, H);
       this.flash = Math.max(0, this.flash - dt * 2);
     }
     c.globalAlpha = 1;

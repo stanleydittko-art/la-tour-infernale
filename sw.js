@@ -22,6 +22,7 @@ const FILES = [
   './js/8-ui-controls.js',
   './js/8-ui-save.js',
   './js/8-ui-panels.js',
+  './js/8-ui-games.js',
   './js/9-main.js',
 ];
 

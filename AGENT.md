@@ -9,9 +9,9 @@ Le propriétaire travaille **100 % sur smartphone via GitHub** : clarté, écono
 ## 1. Identité & vision produit
 
 * **Nom :** La Tour Infernale — escape game chronométré.
-* **Univers :** une tour infernale de 60 étages (des Combles aux Abysses). Vocabulaire : étage, escalier, clé, levier, indice. Textes en français.
+* **Univers :** une tour infernale de 30 étages (des Combles aux Abysses). Vocabulaire : étage, escalier, clé, levier, indice. Textes en français.
 * **Cible :** tout public, smartphones iOS/Android et iPad, en **PWA hors-ligne**.
-* **Cœur du jeu :** un petit personnage se déplace dans chaque étage (vue de côté), résout une énigme par étage (objets, cadenas à code, leviers, établi) pour ouvrir l'escalier et descendre. Objectif : atteindre l'étage 0 en **45 minutes** (modes : complet, court 15 min, défi du jour).
+* **Cœur du jeu :** un petit personnage se déplace dans chaque étage (vue de côté), résout une énigme par étage (cadenas, leviers, établi, Simon, lampes, horloge, mot, suite ; jamais deux fois la même d'affilée) pour ouvrir l'escalier et descendre. Objectif : atteindre l'étage 0 en **45 minutes** (modes : complet, court 15 min, défi du jour).
 * **Évolution future :** nouvelles énigmes et ambiances, monétisation via `EffortBridge`, sans réécrire le moteur (voir `docs/feuille_de_route.md`).
 * **Jeu non éducatif :** les règles « questions / exercices » de ce fichier ne s'appliquent pas.
 
@@ -137,7 +137,7 @@ En **français**, **5 puces maximum** :
 
 ## Point de reprise
 
-* Build : 2 (v0.2.2) — 60 étages, énigmes (cadenas, leviers, établi), gardiens, flammes, sabliers, étages sombres, modes (complet / court / défi du jour), étoiles, records, musique, vibrations, tutoriel.
-* Fichiers JS : `1-config` … `9-main` (+ `5-engine-puzzles`, `7-fx-scene`, `8-ui-controls`, `8-ui-save`, `8-ui-panels`). `node tests/run.js` : 24 tests OK. Sauvegarde : `SAVE_VERSION` 2.
-* Workflow : pousser sur la branche de travail ET sur `main` (GitHub Pages publie `main`). Incrémenter `CACHE_NAME` dans `sw.js` à chaque changement de fichiers.
+* Build : 3 (v0.3.0) — 30 étages, vitesse 18, programme des énigmes sans répétition, 8 types d'énigmes + tutoriel (clés), gardiens à 3 énigmes différentes, modes (complet / court 10 étages / défi du jour), étoiles, records, musique, vibrations.
+* Fichiers JS : `1-config` … `9-main` (+ `5-engine-puzzles`, `5-engine-panels`, `7-fx-scene`, `8-ui-controls`, `8-ui-save`, `8-ui-panels`, `8-ui-games`). `node tests/run.js` : 26 tests OK. Sauvegarde : `SAVE_VERSION` 3.
+* Workflow : pousser sur la branche de travail ET sur `main` (GitHub Pages publie `main`). Incrémenter `CACHE_NAME` dans `sw.js` et `CONFIG.VERSION` à chaque mise à jour. Le menu a un bouton « Mettre à jour le jeu » (vide le cache).
 * Prochaine étape : équilibrer d'après des parties réelles sur téléphone, puis nouvelles énigmes (voir `docs/feuille_de_route.md`).

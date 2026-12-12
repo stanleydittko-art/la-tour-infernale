@@ -8,8 +8,14 @@ const W = CONFIG.STAGE_W;
 let GY = CONFIG.GROUND_Y;
 let DY = GY - 150;                                        // décalage vertical des décors (conçus pour un sol à 150)
 let H = CONFIG.STAGE_H;
+export let UY = UX;                                       // pixels par unité de hauteur (réduit sur les écrans courts)
 // Appelé quand la hauteur de la scène change (taille de l'écran).
-export function setStageHeight(h) { H = h; GY = h - CONFIG.GROUND_MARGIN; DY = GY - 150; }
+export function setStageHeight(h) {
+  H = h; GY = h - CONFIG.GROUND_MARGIN; DY = GY - 150;
+  UY = Math.min(UX, (h - CONFIG.GROUND_MARGIN) / CONFIG.WORLD_H);
+}
+// Ordonnée écran du sol d'une plateforme / d'un objet situé à la hauteur y.
+export const yScreen = (y) => GY - (y || 0) * UY;
 
 // --- Décors (un par ambiance) ---
 const DECOR = {
@@ -70,6 +76,19 @@ export function drawRoom(c, th, t) {
   c.fillStyle = th.accent; c.globalAlpha = 0.5; c.fillRect(0, GY, W, 2); c.globalAlpha = 1;
 }
 
+// Plateformes (corniches de pierre) au-dessus du sol ; on peut les traverser par en dessous en sautant.
+export function drawPlatforms(c, L, th) {
+  for (const p of L.platforms) {
+    if (p.y === 0) continue;
+    const x0 = p.x0 * UX, x1 = p.x1 * UX, y = yScreen(p.y);
+    c.fillStyle = th.brick; c.fillRect(x0, y, x1 - x0, 8);
+    c.fillStyle = th.accent; c.globalAlpha = 0.6; c.fillRect(x0, y, x1 - x0, 2); c.globalAlpha = 1;
+    c.fillStyle = th.floor; c.fillRect(x0, y + 8, x1 - x0, 3);
+    c.fillStyle = th.brick;
+    for (const bx of [x0 + 10, x1 - 10]) { c.beginPath(); c.moveTo(bx - 6, y + 11); c.lineTo(bx + 6, y + 11); c.lineTo(bx, y + 22); c.closePath(); c.fill(); }
+  }
+}
+
 export function drawStairs(c, L, run, th, t) {
   const x = L.stairsX * UX, st = L.stages[run.stage], unlocked = !st;
   c.fillStyle = '#07040c'; c.fillRect(x - 18, GY - 52, 36, 52);
@@ -97,8 +116,8 @@ function shape(c, idx, x, y, r) {
 }
 
 // Panneaux des mini-jeux : l'icône dépend de l'énigme.
-function drawPanel(c, x, type, t) {
-  const y = GY - 52;
+function drawPanel(c, x, type, t, base) {
+  const y = base - 52;
   c.fillStyle = '#1b1530'; c.fillRect(x - 15, y, 30, 34);
   c.strokeStyle = '#7fd1ff'; c.lineWidth = 1.5; c.strokeRect(x - 15, y, 30, 34);
   if (type === 'simon') {
@@ -115,7 +134,7 @@ function drawPanel(c, x, type, t) {
 }
 
 function drawItem(c, it, i, run, st, t) {
-  const x = it.x * UX, y = GY - 10 + Math.sin(t * 3 + it.x) * 2;
+  const base = yScreen(it.y), x = it.x * UX, y = base - 10 + Math.sin(t * 3 + it.x) * 2;
   const gold = ITEM_KINDS.key.color;
   c.fillStyle = c.strokeStyle = ITEM_KINDS[it.kind].color; c.lineWidth = 3;
   switch (it.kind) {
@@ -130,37 +149,37 @@ function drawItem(c, it, i, run, st, t) {
       break;
     case 'plaque': {
       const read = run.revealed[it.pos];
-      c.fillStyle = read ? '#6f6a80' : '#9b94b3'; c.fillRect(x - 9, GY - 48, 18, 26);
+      c.fillStyle = read ? '#6f6a80' : '#9b94b3'; c.fillRect(x - 9, base - 48, 18, 26);
       c.fillStyle = '#14101c'; c.font = 'bold 12px system-ui, sans-serif'; c.textAlign = 'center';
-      c.fillText(['I', 'II', 'III'][it.pos] || '?', x, GY - 30);
+      c.fillText(['I', 'II', 'III'][it.pos] || '?', x, base - 30);
       break;
     }
     case 'seq':
-      c.fillStyle = '#d8d2e8'; c.fillRect(x - 13, GY - 50, 26, 24);
-      for (let k = 0; k < 3; k++) { c.fillStyle = LEVER_COLORS[(k * 2) % 5].color; c.fillRect(x - 9 + k * 7, GY - 42, 5, 8); }
+      c.fillStyle = '#d8d2e8'; c.fillRect(x - 13, base - 50, 26, 24);
+      for (let k = 0; k < 3; k++) { c.fillStyle = LEVER_COLORS[(k * 2) % 5].color; c.fillRect(x - 9 + k * 7, base - 42, 5, 8); }
       break;
     case 'lever': {
       const pulled = st.seq.slice(0, run.prog).includes(it.c), a = pulled ? 0.8 : -0.8;
-      c.fillStyle = '#555'; c.fillRect(x - 8, GY - 6, 16, 6);
-      c.strokeStyle = '#999'; c.beginPath(); c.moveTo(x, GY - 6); c.lineTo(x + Math.sin(a) * 16, GY - 6 - Math.cos(a) * 16); c.stroke();
-      c.fillStyle = LEVER_COLORS[it.c].color; shape(c, it.c, x + Math.sin(a) * 16, GY - 6 - Math.cos(a) * 16, 4);
+      c.fillStyle = '#555'; c.fillRect(x - 8, base - 6, 16, 6);
+      c.strokeStyle = '#999'; c.beginPath(); c.moveTo(x, base - 6); c.lineTo(x + Math.sin(a) * 16, base - 6 - Math.cos(a) * 16); c.stroke();
+      c.fillStyle = LEVER_COLORS[it.c].color; shape(c, it.c, x + Math.sin(a) * 16, base - 6 - Math.cos(a) * 16, 4);
       break;
     }
-    case 'panel': drawPanel(c, x, st.type, t); break;
+    case 'panel': drawPanel(c, x, st.type, t, base); break;
     case 'note':
-      c.fillStyle = run.seen ? '#a89c7a' : '#e8d9a8'; c.fillRect(x - 9, GY - 46, 18, 24);
-      c.fillStyle = '#6b5a3a'; for (let k = 0; k < 4; k++) c.fillRect(x - 6, GY - 42 + k * 5, 12, 1.5);
+      c.fillStyle = run.seen ? '#a89c7a' : '#e8d9a8'; c.fillRect(x - 9, base - 46, 18, 24);
+      c.fillStyle = '#6b5a3a'; for (let k = 0; k < 4; k++) c.fillRect(x - 6, base - 42 + k * 5, 12, 1.5);
       break;
     case 'rune': {
       const read = run.revealed[it.pos];
-      c.fillStyle = read ? '#5a4a78' : '#7a68a0'; c.beginPath(); c.arc(x, GY - 14, 11, 0, Math.PI * 2); c.fill();
+      c.fillStyle = read ? '#5a4a78' : '#7a68a0'; c.beginPath(); c.arc(x, base - 14, 11, 0, Math.PI * 2); c.fill();
       c.fillStyle = '#f1ecf8'; c.font = 'bold 13px system-ui, sans-serif'; c.textAlign = 'center';
-      c.fillText(read ? it.letter : '?', x, GY - 10);
+      c.fillText(read ? it.letter : '?', x, base - 10);
       break;
     }
     case 'bench':
-      c.fillStyle = '#6b4a2c'; c.fillRect(x - 16, GY - 16, 32, 6); c.fillRect(x - 13, GY - 10, 4, 10); c.fillRect(x + 9, GY - 10, 4, 10);
-      c.fillStyle = '#888'; c.fillRect(x - 5, GY - 22, 10, 6);
+      c.fillStyle = '#6b4a2c'; c.fillRect(x - 16, base - 16, 32, 6); c.fillRect(x - 13, base - 10, 4, 10); c.fillRect(x + 9, base - 10, 4, 10);
+      c.fillStyle = '#888'; c.fillRect(x - 5, base - 22, 10, 6);
       break;
   }
 }
@@ -187,7 +206,7 @@ export function drawHazards(c, L, run, t) {
 
 export function drawBonus(c, L, run, t) {
   if (!L.bonus || run.bonus) return;
-  const x = L.bonus.x * UX, y = GY - 8;
+  const x = L.bonus.x * UX, y = yScreen(L.bonus.y) - 8;
   c.globalAlpha = 0.45 + 0.35 * Math.sin(t * 5 + x);
   c.fillStyle = '#e8d9a8';
   c.beginPath(); c.moveTo(x - 5, y - 12); c.lineTo(x + 5, y - 12); c.lineTo(x, y - 6); c.lineTo(x + 5, y); c.lineTo(x - 5, y); c.lineTo(x, y - 6); c.closePath(); c.fill();

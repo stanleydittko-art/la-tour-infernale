@@ -1,5 +1,5 @@
 // 8-ui-controls.js — commandes tactiles et clavier. Exporte l'état d'entrée lu par le moteur.
-export const input = { left: false, right: false };
+export const input = { left: false, right: false, jump: false };
 
 function hold(id, key) {
   const el = document.getElementById(id);
@@ -12,12 +12,14 @@ function hold(id, key) {
 const KEYS = {
   ArrowLeft: 'left', KeyA: 'left', KeyQ: 'left',
   ArrowRight: 'right', KeyD: 'right',
+  ArrowUp: 'jump', KeyW: 'jump', KeyZ: 'jump', Space: 'jump',
 };
-const ACTION_KEYS = ['Space', 'Enter', 'KeyE'];
+const ACTION_KEYS = ['Enter', 'KeyE'];
 
 export function bindControls({ onAction, onHint, onPause }) {
   hold('btn-left', 'left');
   hold('btn-right', 'right');
+  hold('btn-jump', 'jump');
   const tap = (id, fn) => document.getElementById(id).addEventListener('click', fn);
   tap('btn-action', onAction);
   tap('btn-hint', onHint);
@@ -29,5 +31,5 @@ export function bindControls({ onAction, onHint, onPause }) {
     else if (e.code === 'KeyP' && !e.repeat) onPause();
   });
   window.addEventListener('keyup', (e) => { if (KEYS[e.code]) input[KEYS[e.code]] = false; });
-  window.addEventListener('blur', () => { input.left = input.right = false; });
+  window.addEventListener('blur', () => { input.left = input.right = input.jump = false; });
 }

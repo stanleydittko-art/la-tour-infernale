@@ -2,7 +2,7 @@
 import { CONFIG } from './1-config.js';
 import { themeFor } from './2-data.js';
 import { GameEngine, modeOf } from './5-engine.js';
-import { UX, setStageHeight, drawRoom, drawStairs, drawItems, drawHazards, drawBonus } from './7-fx-scene.js';
+import { UX, UY, yScreen, setStageHeight, drawRoom, drawPlatforms, drawStairs, drawItems, drawHazards, drawBonus } from './7-fx-scene.js';
 
 const W = CONFIG.STAGE_W;
 let GY = CONFIG.GROUND_Y, H = CONFIG.STAGE_H;
@@ -35,13 +35,13 @@ export const Fx = {
     this.canvas.height = H * CONFIG.STAGE_SCALE;
   },
 
-  burst(x, color, n = 14) {
+  burst(x, color, n = 14, y = 0) {
     for (let i = 0; i < n; i++) {
       const a = Math.random() * Math.PI * 2, v = 30 + Math.random() * 60;
-      this.particles.push({ x: x * UX, y: GY - 20, vx: Math.cos(a) * v, vy: Math.sin(a) * v - 30, life: 0.7, color });
+      this.particles.push({ x: x * UX, y: yScreen(y) - 20, vx: Math.cos(a) * v, vy: Math.sin(a) * v - 30, life: 0.7, color });
     }
   },
-  text(x, str, color = '#fff') { this.texts.push({ x: x * UX, y: GY - 56, str, color, life: 1.4 }); },
+  text(x, str, color = '#fff', y = 0) { this.texts.push({ x: x * UX, y: yScreen(y) - 56, str, color, life: 1.4 }); },
   flashScreen(color = '#fff') { this.flash = 0.6; this.flashColor = color; },
   shakeScreen(sec = 0.35) { this.shake = sec; },
 
@@ -54,6 +54,7 @@ export const Fx = {
     if (this.shake > 0) { this.shake = Math.max(0, this.shake - dt); c.translate((Math.random() - 0.5) * 8, (Math.random() - 0.5) * 8); }
     const L = GameEngine.layoutOf(run), th = themeFor(run.floor, modeOf(run.mode).floors);
     drawRoom(c, th, this.t);
+    drawPlatforms(c, L, th);
     drawStairs(c, L, run, th, this.t);
     drawItems(c, L, run, this.t);
     drawHazards(c, L, run, this.t);
@@ -61,7 +62,7 @@ export const Fx = {
     this.drawPlayer(c, run);
     if (L.dark) this.drawDark(c, run);
     if (L.boss) this.drawBoss(c);
-    if (run.hintT > 0 && run.status === 'playing') this.drawHint(c, GameEngine.nextTarget(run).x);
+    if (run.hintT > 0 && run.status === 'playing') { const t = GameEngine.nextTarget(run); this.drawHint(c, t.x, t.y); }
     this.drawParticles(c, dt);
   },
 
@@ -69,9 +70,10 @@ export const Fx = {
   drawPlayer(c, run) {
     if (run.inv > 0 && Math.floor(this.t * 20) % 2) return;                         // clignote si touché
     const x = run.x * UX, d = run.dir, w = run.moving ? Math.sin(run.walk * 12) : 0;
-    const bob = run.moving ? Math.abs(w) * 1.5 : Math.sin(this.t * 2.5) * 0.6, y = GY - bob;
+    const air = !run.grounded, bob = run.moving && !air ? Math.abs(w) * 1.5 : Math.sin(this.t * 2.5) * 0.6, y = yScreen(run.y) - bob;
     c.fillStyle = '#2b2236';                                                         // jambes
-    c.fillRect(x - 5 + w * 4, y - 8, 4, 8); c.fillRect(x + 1 - w * 4, y - 8, 4, 8);
+    if (air) { c.fillRect(x - 6, y - 8, 4, 6); c.fillRect(x + 2, y - 8, 4, 6); }       // jambes repliées en l'air
+    else { c.fillRect(x - 5 + w * 4, y - 8, 4, 8); c.fillRect(x + 1 - w * 4, y - 8, 4, 8); }
     c.fillStyle = '#4aa3df'; c.fillRect(x - 6, y - 22, 12, 15);                      // corps
     c.fillStyle = '#e05252'; c.fillRect(x - 6, y - 22, 12, 3);                       // écharpe
     c.fillRect(x - d * 9 - (d > 0 ? 0 : 3), y - 21 + w * 1.5, 3, 5);
@@ -82,7 +84,7 @@ export const Fx = {
 
   // Étage sombre : seule une zone autour du personnage est éclairée.
   drawDark(c, run) {
-    const x = run.x * UX, y = GY - 20, r = CONFIG.LIGHT_RADIUS * (1 + 0.03 * Math.sin(this.t * 6));
+    const x = run.x * UX, y = yScreen(run.y) - 20, r = CONFIG.LIGHT_RADIUS * (1 + 0.03 * Math.sin(this.t * 6));
     const g = c.createRadialGradient(x, y, r * 0.3, x, y, r);
     g.addColorStop(0, 'rgba(0,0,0,0)'); g.addColorStop(1, 'rgba(0,0,0,0.93)');
     c.fillStyle = g; c.fillRect(0, 0, W, H);
@@ -95,8 +97,8 @@ export const Fx = {
     c.fillText('SALLE DU GARDIEN', W / 2, 14);
   },
 
-  drawHint(c, targetX) {
-    const x = targetX * UX, y = GY - 66 + Math.sin(this.t * 6) * 4;
+  drawHint(c, targetX, targetY) {
+    const x = targetX * UX, y = yScreen(targetY) - 66 + Math.sin(this.t * 6) * 4;
     c.fillStyle = '#fff';
     c.beginPath(); c.moveTo(x - 8, y - 10); c.lineTo(x + 8, y - 10); c.lineTo(x, y + 2); c.closePath(); c.fill();
   },

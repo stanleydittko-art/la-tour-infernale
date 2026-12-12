@@ -73,28 +73,29 @@ function finish(won) {
 }
 
 // --- Événements du moteur → effets, sons, vibrations, messages ---
-GameEngine.on('step', ({ kind, x, left }) => {
-  Fx.burst(x, ITEM_KINDS[kind].color); Fx.text(x, ITEM_KINDS[kind].label, ITEM_KINDS[kind].color);
+GameEngine.on('jump', () => Sfx.play('jump'));
+GameEngine.on('step', ({ kind, x, y, left }) => {
+  Fx.burst(x, ITEM_KINDS[kind].color, 14, y); Fx.text(x, ITEM_KINDS[kind].label, ITEM_KINDS[kind].color, y);
   Sfx.play('step'); Haptic.vibrate(20);
   UI.toast(`${ITEM_KINDS[kind].done}${left > 0 ? ` Encore ${left}…` : ''}`);
 });
-GameEngine.on('clue', ({ label, text, x }) => {
-  Fx.text(x, label, '#c9c2dd'); Sfx.play('clue'); Haptic.vibrate(15);
+GameEngine.on('clue', ({ label, text, x, y }) => {
+  Fx.text(x, label, '#c9c2dd', y); Sfx.play('clue'); Haptic.vibrate(15);
   UI.toast(`${label} : ${text}`, 3000);
 });
-GameEngine.on('note', ({ text, x }) => { Fx.text(x, 'Parchemin', '#e8d9a8'); Sfx.play('clue'); UI.toast(text, 6000); });
+GameEngine.on('note', ({ text, x, y }) => { Fx.text(x, 'Parchemin', '#e8d9a8', y); Sfx.play('clue'); UI.toast(text, 6000); });
 GameEngine.on('panel', (data) => { Sfx.play('clue'); Games.open(data, (payload) => GameEngine.submitPanel(state.run, payload)); });
 GameEngine.on('solved', () => { Sfx.play('craft'); Haptic.vibrate([20, 30, 20]); });
 GameEngine.on('wrongpanel', () => { Sfx.play('wrong'); Haptic.vibrate(60); });
-GameEngine.on('sequence', ({ seq, x }) => {
-  Panels.showSequence(seq); Fx.text(x, 'Mémorise !', '#c9c2dd'); Sfx.play('clue'); UI.toast('Mémorise l\'ordre des leviers !', 2000);
+GameEngine.on('sequence', ({ seq, x, y }) => {
+  Panels.showSequence(seq); Fx.text(x, 'Mémorise !', '#c9c2dd', y); Sfx.play('clue'); UI.toast('Mémorise l\'ordre des leviers !', 2000);
 });
-GameEngine.on('lever', ({ ok, x, c, prog, need }) => {
-  if (ok) { Fx.burst(x, LEVER_COLORS[c].color, 8); Sfx.play('lever'); Haptic.vibrate(15); UI.toast(`Levier ${prog}/${need}`, 900); }
-  else { Fx.text(x, `−${CONFIG.WRONG_LEVER_PENALTY_SEC} s`, '#e05252'); Sfx.play('wrong'); Haptic.vibrate(60); UI.toast('Mauvais levier ! On recommence.'); }
+GameEngine.on('lever', ({ ok, x, y, c, prog, need }) => {
+  if (ok) { Fx.burst(x, LEVER_COLORS[c].color, 8, y); Sfx.play('lever'); Haptic.vibrate(15); UI.toast(`Levier ${prog}/${need}`, 900); }
+  else { Fx.text(x, `−${CONFIG.WRONG_LEVER_PENALTY_SEC} s`, '#e05252', y); Sfx.play('wrong'); Haptic.vibrate(60); UI.toast('Mauvais levier ! On recommence.'); }
 });
 GameEngine.on('need', () => { Sfx.play('locked'); UI.toast('Il manque une moitié de clé.'); });
-GameEngine.on('craft', ({ x }) => { Fx.burst(x, '#f2c14e', 20); Sfx.play('craft'); Haptic.vibrate([20, 30, 20]); UI.toast('Clé assemblée !'); });
+GameEngine.on('craft', ({ x, y }) => { Fx.burst(x, '#f2c14e', 20, y); Sfx.play('craft'); Haptic.vibrate([20, 30, 20]); UI.toast('Clé assemblée !'); });
 GameEngine.on('stage', ({ done, boss }) => {
   Panels.hideSequence(); Fx.flashScreen('#fff'); Sfx.play('stage');
   UI.toast(done ? 'L\'escalier est ouvert !' : 'Étape suivante !', 1600);
@@ -108,12 +109,12 @@ GameEngine.on('wrongcode', () => {
 });
 GameEngine.on('locked', () => { Sfx.play('locked'); UI.toast('Escalier verrouillé : termine l\'énigme.'); });
 GameEngine.on('nothing', () => UI.toast('Rien ici…', 700));
-GameEngine.on('hazard', ({ x }) => {
-  Fx.shakeScreen(); Fx.flashScreen('#ff3d1f'); Fx.text(x, `−${CONFIG.HAZARD_PENALTY_SEC} s`, '#ff8a3d');
+GameEngine.on('hazard', ({ x, y }) => {
+  Fx.shakeScreen(); Fx.flashScreen('#ff3d1f'); Fx.text(x, `−${CONFIG.HAZARD_PENALTY_SEC} s`, '#ff8a3d', y);
   Sfx.play('hazard'); Haptic.vibrate(120); UI.toast('Brûlé !', 900);
 });
-GameEngine.on('bonus', ({ x }) => {
-  Fx.burst(x, '#e8d9a8', 16); Fx.text(x, `+${CONFIG.BONUS_TIME_SEC} s`, '#e8d9a8'); Sfx.play('bonus'); Haptic.vibrate(30);
+GameEngine.on('bonus', ({ x, y }) => {
+  Fx.burst(x, '#e8d9a8', 16, y); Fx.text(x, `+${CONFIG.BONUS_TIME_SEC} s`, '#e8d9a8', y); Sfx.play('bonus'); Haptic.vibrate(30);
   UI.toast(`Sablier trouvé ! +${CONFIG.BONUS_TIME_SEC} s`);
 });
 GameEngine.on('descend', ({ floor, boss, dark }) => {

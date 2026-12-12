@@ -329,6 +329,7 @@ await test('sauvegarde : migration, valeurs sûres, export/import', () => {
 await test('PWA : sw.js liste tous les fichiers, manifest et icônes valides', () => {
   const sw = readFileSync(join(ROOT, 'sw.js'), 'utf8');
   assert(/CACHE_NAME = '[^']+-v\d+'/.test(sw), 'CACHE_NAME');
+  assert(sw.includes("cache: 'reload'") && sw.includes("cache: 'no-cache'"), 'sw.js doit contourner le cache HTTP');
   const listed = [...sw.match(/const FILES = \[([\s\S]*?)\]/)[1].matchAll(/'([^']+)'/g)].map((m) => m[1]);
   for (const f of listed) if (f !== './') assert(existsSync(join(ROOT, f)), `${f} listé mais absent`);
   const required = ['./index.html', './styles.css', './manifest.json', ...jsFiles.map((f) => `./js/${f}`)];

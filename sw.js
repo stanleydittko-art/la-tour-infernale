@@ -1,6 +1,6 @@
 // Service Worker — cache hors-ligne.
 // RÈGLE : à chaque ajout/suppression/mise à jour notable, incrémenter CACHE_NAME et tenir FILES à jour.
-const CACHE_NAME = 'tour-infernale-cache-v4';
+const CACHE_NAME = 'tour-infernale-cache-v5';
 const FILES = [
   './',
   './index.html',
@@ -24,8 +24,16 @@ const FILES = [
   './js/9-main.js',
 ];
 
+// Installation : on télécharge chaque fichier en contournant le cache HTTP (sinon on pourrait mettre en cache d'anciennes copies).
 self.addEventListener('install', (e) => {
-  e.waitUntil(caches.open(CACHE_NAME).then((c) => c.addAll(FILES)).then(() => self.skipWaiting()));
+  e.waitUntil(
+    caches.open(CACHE_NAME)
+      .then((c) => Promise.all(FILES.map((f) => fetch(f, { cache: 'reload' }).then((r) => {
+        if (!r.ok) throw new Error(f + ' : ' + r.status);
+        return c.put(f, r);
+      }))))
+      .then(() => self.skipWaiting())
+  );
 });
 
 self.addEventListener('activate', (e) => {
@@ -36,7 +44,15 @@ self.addEventListener('activate', (e) => {
   );
 });
 
+// Réseau d'abord (toujours la dernière version en ligne), cache en secours hors-ligne.
 self.addEventListener('fetch', (e) => {
-  if (e.request.method !== 'GET') return;
-  e.respondWith(caches.match(e.request).then((hit) => hit || fetch(e.request)));
+  if (e.request.method !== 'GET' || new URL(e.request.url).origin !== self.location.origin) return;
+  e.respondWith(
+    fetch(e.request, { cache: 'no-cache' })
+      .then((r) => {
+        if (r.ok) { const copy = r.clone(); caches.open(CACHE_NAME).then((c) => c.put(e.request, copy)); }
+        return r;
+      })
+      .catch(() => caches.match(e.request, { ignoreSearch: true }))
+  );
 });

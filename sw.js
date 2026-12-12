@@ -1,6 +1,6 @@
 // Service Worker — cache hors-ligne.
 // RÈGLE : à chaque ajout/suppression/mise à jour notable, incrémenter CACHE_NAME et tenir FILES à jour.
-const CACHE_NAME = 'tour-infernale-cache-v1';
+const CACHE_NAME = 'tour-infernale-cache-v2';
 const FILES = [
   './',
   './index.html',
@@ -13,11 +13,14 @@ const FILES = [
   './js/3-state.js',
   './js/4-utils.js',
   './js/5-engine.js',
+  './js/5-engine-puzzles.js',
   './js/6-bridge.js',
   './js/7-fx.js',
+  './js/7-fx-scene.js',
   './js/8-ui.js',
   './js/8-ui-controls.js',
   './js/8-ui-save.js',
+  './js/8-ui-panels.js',
   './js/9-main.js',
 ];
 

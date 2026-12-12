@@ -186,12 +186,10 @@ Object.assign(GameEngine, {
     const L = this.layoutOf(run), st = L.stages[run.stage];
     if (!st) return { label: 'Escalier', text: 'Ouvert' };
     const label = { keys: 'Objets', code: 'Indices', levers: 'Leviers', combine: 'Pièces' }[st.type];
-    const text = {
-      keys: `${run.taken.length}/${st.items.length}`,
-      code: `${run.revealed.filter(Boolean).length}/${st.code.length}`,
-      levers: `${run.prog}/${st.seq.length}`,
-      combine: `${run.taken.length}/2`,
-    }[st.type];
+    let text = `${run.taken.length}/2`;                                   // combine
+    if (st.type === 'keys') text = `${run.taken.length}/${st.items.length}`;
+    else if (st.type === 'code') text = `${run.revealed.filter(Boolean).length}/${st.code.length}`;
+    else if (st.type === 'levers') text = `${run.prog}/${st.seq.length}`;
     return { label: L.boss ? `Gardien ${run.stage + 1}/${L.stages.length}` : label, text };
   },
 

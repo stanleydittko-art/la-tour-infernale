@@ -236,6 +236,25 @@ await test('énigme combinaison : il faut les deux pièces avant l\'établi', ()
   assert(GameEngine.interact(run) === 'descend', 'escalier ouvert');
 });
 
+await test('HUD : progress() fonctionne pour chaque type d\'énigme, sur tous les étages', () => {
+  for (const mode of MODES) {
+    for (let floor = CONFIG.MODES[mode].floors; floor > 0; floor--) {
+      const run = GameEngine.newRun(9, mode); run.floor = floor; GameEngine.resetFloor(run);
+      const L = GameEngine.layoutOf(run);
+      for (let s = 0; s <= L.stages.length; s++) {
+        run.stage = s;
+        const p = GameEngine.progress(run);
+        assert(typeof p.label === 'string' && /^(\d+\/\d+|Ouvert)$/.test(p.text), `progress(${mode} ${floor} étape ${s}) = ${JSON.stringify(p)}`);
+      }
+    }
+  }
+});
+
+await test('version : numéro affiché dans le menu', () => {
+  assert(/^\d+\.\d+\.\d+$/.test(CONFIG.VERSION), 'CONFIG.VERSION');
+  assert(readFileSync(join(JS_DIR, '8-ui.js'), 'utf8').includes('CONFIG.VERSION'), 'version non affichée');
+});
+
 await test('gardien : trois énigmes à la suite avant l\'escalier', () => {
   const f = findFloor('code', 'court', true) || null;
   assert(f.L.boss && f.L.stages.length === 3, 'salle de gardien');

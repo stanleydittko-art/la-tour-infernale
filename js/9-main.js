@@ -140,14 +140,18 @@ function onSubmitCode(digits) {
 function frame(now) {
   const dt = Math.min((now - lastTime) / 1000, CONFIG.DT_MAX);
   lastTime = now;
-  if (UI.current === 'game') {
-    if (playing()) {
-      GameEngine.update(state.run, dt, input);
-      saveTimer += dt;
-      if (saveTimer >= CONFIG.AUTOSAVE_SEC) { saveTimer = 0; Storage.save(); }
+  try {
+    if (UI.current === 'game') {
+      if (playing()) {
+        GameEngine.update(state.run, dt, input);
+        saveTimer += dt;
+        if (saveTimer >= CONFIG.AUTOSAVE_SEC) { saveTimer = 0; Storage.save(); }
+      }
+      Fx.draw(state.run, paused ? 0 : dt);
+      Music.tense = UI.hud(state.run) === true;
     }
-    Fx.draw(state.run, paused ? 0 : dt);
-    Music.tense = UI.hud(state.run) === true;
+  } catch (err) {
+    console.error(err);                                  // on garde la boucle en vie
   }
   requestAnimationFrame(frame);
 }

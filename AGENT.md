@@ -137,7 +137,7 @@ En **français**, **5 puces maximum** :
 
 ## Point de reprise
 
-* Build : 3 (v0.3.0) — 30 étages, vitesse 18, programme des énigmes sans répétition, 8 types d'énigmes + tutoriel (clés), gardiens à 3 énigmes différentes, modes (complet / court 10 étages / défi du jour), étoiles, records, musique, vibrations.
+* Build : 3 (v0.3.1) — 30 étages, vitesse 18, programme des énigmes sans répétition, 8 types d'énigmes + tutoriel (clés), gardiens à 3 énigmes différentes, modes (complet / court 10 étages / défi du jour), étoiles, records, musique, vibrations.
 * Fichiers JS : `1-config` … `9-main` (+ `5-engine-puzzles`, `5-engine-panels`, `7-fx-scene`, `8-ui-controls`, `8-ui-save`, `8-ui-panels`, `8-ui-games`). `node tests/run.js` : 26 tests OK. Sauvegarde : `SAVE_VERSION` 3.
 * Workflow : pousser sur la branche de travail ET sur `main` (GitHub Pages publie `main`). Incrémenter `CACHE_NAME` dans `sw.js` et `CONFIG.VERSION` à chaque mise à jour. Le menu a un bouton « Mettre à jour le jeu » (vide le cache).
 * Prochaine étape : équilibrer d'après des parties réelles sur téléphone, puis nouvelles énigmes (voir `docs/feuille_de_route.md`).

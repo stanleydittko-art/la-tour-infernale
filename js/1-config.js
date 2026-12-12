@@ -69,7 +69,7 @@ export const CONFIG = {
 
   // Taille logique de la scène (le canvas est rendu en x2)
   STAGE_W: 360,
-  STAGE_H: 200,
+  STAGE_H: 260,
   STAGE_SCALE: 2,
-  GROUND_Y: 150,
+  GROUND_Y: 210,
 };

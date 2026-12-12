@@ -44,7 +44,7 @@ h2 { margin: 0 0 4px; }
 
 /* Scène */
 #stage-wrap { position: relative; }
-#stage { display: block; width: 100%; aspect-ratio: 9 / 5; border-radius: 12px; border: 1px solid var(--line); background: #000; touch-action: none; }
+#stage { display: block; width: 100%; aspect-ratio: 18 / 13; border-radius: 12px; border: 1px solid var(--line); background: #000; touch-action: none; }
 #toast {
   position: absolute; left: 50%; top: 10px; transform: translateX(-50%);
   max-width: 90%; padding: 6px 14px; border-radius: 999px;

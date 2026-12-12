@@ -5,6 +5,7 @@ import { GameEngine } from './5-engine.js';
 
 export const UX = CONFIG.STAGE_W / CONFIG.FLOOR_WIDTH;   // unités logiques → pixels
 const GY = CONFIG.GROUND_Y, W = CONFIG.STAGE_W;
+const DY = GY - 150;                                      // décalage vertical des décors (conçus pour un sol à 150)
 
 // --- Décors (un par ambiance) ---
 const DECOR = {
@@ -54,9 +55,11 @@ export function drawRoom(c, th, t) {
     for (let x = (row % 2) * 20; x < W; x += 40) { c.moveTo(x, y); c.lineTo(x, y + 20); }
     c.stroke();
   }
+  c.save(); c.translate(0, DY);
   (DECOR[th.deco] || DECOR.beams)(c, t);
+  c.restore();
   c.fillStyle = th.accent; c.globalAlpha = 0.5 + 0.2 * Math.sin(t * 2);          // meurtrière lumineuse
-  c.fillRect(W / 2 - 4, 30, 8, 36); c.globalAlpha = 1;
+  c.fillRect(W / 2 - 4, 30 + DY, 8, 36); c.globalAlpha = 1;
   c.fillStyle = th.floor; c.fillRect(0, GY, W, CONFIG.STAGE_H - GY);
   c.fillStyle = th.accent; c.globalAlpha = 0.5; c.fillRect(0, GY, W, 2); c.globalAlpha = 1;
 }

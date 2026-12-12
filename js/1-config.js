@@ -1,7 +1,7 @@
 // 1-config.js — constantes et équilibrage. Aucun nombre magique ailleurs.
 export const CONFIG = {
   MODE: 'DEV',                 // 'DEV' (récompenses directes) | 'COMMERCIAL' (via EffortBridge)
-  VERSION: '0.3.0',            // numéro affiché dans le menu
+  VERSION: '0.3.1',            // numéro affiché dans le menu
   SAVE_VERSION: 3,
   SAVE_KEY: 'tour-infernale-save',
 
@@ -77,7 +77,10 @@ export const CONFIG = {
 
   // Taille logique de la scène (le canvas est rendu en x2)
   STAGE_W: 360,
-  STAGE_H: 260,
+  STAGE_H: 260,                // hauteur par défaut ; recalculée selon l'écran (Fx.resize)
+  STAGE_H_MIN: 220,
+  STAGE_H_MAX: 760,
+  GROUND_MARGIN: 50,           // hauteur du sol sous le personnage
   STAGE_SCALE: 2,
   GROUND_Y: 210,
 };

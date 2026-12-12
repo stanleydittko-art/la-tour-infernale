@@ -27,6 +27,7 @@ function enterGame() {
   paused = false;
   UI.setPaused(false);
   UI.show('game');
+  Fx.resize();
   Music.start();
 }
 

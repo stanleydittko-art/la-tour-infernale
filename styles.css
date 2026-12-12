@@ -43,8 +43,9 @@ h2 { margin: 0 0 4px; }
 .small-btn { padding: 0; width: 48px; }
 
 /* Scène */
-#stage-wrap { position: relative; }
-#stage { display: block; width: 100%; aspect-ratio: 18 / 13; border-radius: 12px; border: 1px solid var(--line); background: #000; touch-action: none; }
+#screen-game { overflow: hidden; }
+#stage-wrap { position: relative; flex: 1; min-height: 0; }
+#stage { display: block; width: 100%; height: 100%; border-radius: 12px; border: 1px solid var(--line); background: #000; touch-action: none; }
 #toast {
   position: absolute; left: 50%; top: 10px; transform: translateX(-50%);
   max-width: 90%; padding: 6px 14px; border-radius: 999px;
@@ -57,7 +58,7 @@ h2 { margin: 0 0 4px; }
 #pause-overlay p { margin: 0; }
 
 /* Commandes tactiles */
-#controls { margin-top: auto; display: grid; grid-template-columns: 1fr 1.3fr 1fr; gap: 10px; touch-action: none; }
+#controls { display: grid; grid-template-columns: 1fr 1.3fr 1fr; gap: 10px; touch-action: none; }
 .pad { min-height: 84px; font-size: 1.5rem; touch-action: none; }
 
 /* Boîte de dialogue */

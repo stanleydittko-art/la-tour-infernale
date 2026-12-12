@@ -4,8 +4,12 @@ import { ITEM_KINDS, LEVER_COLORS } from './2-data.js';
 import { GameEngine } from './5-engine.js';
 
 export const UX = CONFIG.STAGE_W / CONFIG.FLOOR_WIDTH;   // unités logiques → pixels
-const GY = CONFIG.GROUND_Y, W = CONFIG.STAGE_W;
-const DY = GY - 150;                                      // décalage vertical des décors (conçus pour un sol à 150)
+const W = CONFIG.STAGE_W;
+let GY = CONFIG.GROUND_Y;
+let DY = GY - 150;                                        // décalage vertical des décors (conçus pour un sol à 150)
+let H = CONFIG.STAGE_H;
+// Appelé quand la hauteur de la scène change (taille de l'écran).
+export function setStageHeight(h) { H = h; GY = h - CONFIG.GROUND_MARGIN; DY = GY - 150; }
 
 // --- Décors (un par ambiance) ---
 const DECOR = {
@@ -59,8 +63,10 @@ export function drawRoom(c, th, t) {
   (DECOR[th.deco] || DECOR.beams)(c, t);
   c.restore();
   c.fillStyle = th.accent; c.globalAlpha = 0.5 + 0.2 * Math.sin(t * 2);          // meurtrière lumineuse
-  c.fillRect(W / 2 - 4, 30 + DY, 8, 36); c.globalAlpha = 1;
-  c.fillStyle = th.floor; c.fillRect(0, GY, W, CONFIG.STAGE_H - GY);
+  c.fillRect(W / 2 - 4, 30 + DY, 8, 36);
+  for (let yy = 30 + DY - 80, i = 1; yy > 8; yy -= 80, i++) c.fillRect(W / 2 + (i % 2 ? -90 : 90) - 4, yy, 8, 36);   // tour plus haute : meurtrières en étage
+  c.globalAlpha = 1;
+  c.fillStyle = th.floor; c.fillRect(0, GY, W, H - GY);
   c.fillStyle = th.accent; c.globalAlpha = 0.5; c.fillRect(0, GY, W, 2); c.globalAlpha = 1;
 }
 

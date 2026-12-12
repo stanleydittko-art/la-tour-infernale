@@ -2,9 +2,10 @@
 import { CONFIG } from './1-config.js';
 import { themeFor } from './2-data.js';
 import { GameEngine, modeOf } from './5-engine.js';
-import { UX, drawRoom, drawStairs, drawItems, drawHazards, drawBonus } from './7-fx-scene.js';
+import { UX, setStageHeight, drawRoom, drawStairs, drawItems, drawHazards, drawBonus } from './7-fx-scene.js';
 
-const GY = CONFIG.GROUND_Y, W = CONFIG.STAGE_W, H = CONFIG.STAGE_H;
+const W = CONFIG.STAGE_W;
+let GY = CONFIG.GROUND_Y, H = CONFIG.STAGE_H;
 
 export const Fx = {
   ctx: null,
@@ -16,7 +17,22 @@ export const Fx = {
   t: 0,
 
   init(canvas) {
+    this.canvas = canvas;
     this.ctx = canvas.getContext('2d');
+    this.resize();
+    window.addEventListener('resize', () => this.resize());
+  },
+
+  // Adapte la hauteur logique de la scène à l'espace disponible (même largeur logique, pas de déformation).
+  resize() {
+    const r = this.canvas.parentElement.getBoundingClientRect();
+    if (!r.width || !r.height) return;
+    H = Math.min(CONFIG.STAGE_H_MAX, Math.max(CONFIG.STAGE_H_MIN, Math.round((CONFIG.STAGE_W * r.height) / r.width)));
+    GY = H - CONFIG.GROUND_MARGIN;
+    CONFIG.STAGE_H = H; CONFIG.GROUND_Y = GY;
+    setStageHeight(H);
+    this.canvas.width = CONFIG.STAGE_W * CONFIG.STAGE_SCALE;
+    this.canvas.height = H * CONFIG.STAGE_SCALE;
   },
 
   burst(x, color, n = 14) {

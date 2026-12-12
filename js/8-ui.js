@@ -1,7 +1,7 @@
-// 8-ui.js — noyau UI : écrans, HUD (mises à jour ciblées), toasts. Pas de redessin global en boucle.
+// 8-ui.js — noyau UI : écrans, HUD (mises à jour ciblées), toasts, menu, fin de partie.
 import { CONFIG } from './1-config.js';
-import { formatTime } from './4-utils.js';
-import { GameEngine } from './5-engine.js';
+import { formatTime, stars } from './4-utils.js';
+import { GameEngine, modeOf } from './5-engine.js';
 
 const $ = (id) => document.getElementById(id);
 const last = {};                       // dernières valeurs affichées (dirty flags)
@@ -18,8 +18,8 @@ export const UI = {
   current: 'menu',
 
   init() {
-    for (const id of ['screen-menu', 'screen-game', 'screen-end', 'hud-time', 'hud-floor', 'hud-steps', 'toast',
-      'pause-overlay', 'btn-continue', 'btn-hint', 'menu-best', 'end-title', 'end-text', 'stage']) this.el[id] = $(id);
+    for (const id of ['screen-menu', 'screen-game', 'screen-end', 'hud-time', 'hud-floor', 'hud-steps', 'hud-steps-label',
+      'toast', 'pause-overlay', 'btn-continue', 'menu-best', 'end-title', 'end-text', 'end-stars', 'stage']) this.el[id] = $(id);
   },
 
   show(name) {
@@ -30,12 +30,14 @@ export const UI = {
   // Appelé à chaque frame : ne touche au DOM que si une valeur a changé.
   hud(run) {
     if (!run) return;
-    const layout = GameEngine.buildFloor(run.seed, run.floor);
+    const p = GameEngine.progress(run);
     setText('time', this.el['hud-time'], formatTime(run.timeLeft));
     setText('floor', this.el['hud-floor'], String(run.floor));
-    setText('steps', this.el['hud-steps'], `${run.done.length}/${layout.steps.length}`);
-    const low = run.timeLeft <= CONFIG.LOW_TIME_SEC;
+    setText('steps', this.el['hud-steps'], p.text);
+    setText('label', this.el['hud-steps-label'], p.label);
+    const low = run.timeLeft <= modeOf(run.mode).time * CONFIG.LOW_TIME_RATIO;
     if (last.low !== low) { last.low = low; this.el['hud-time'].parentElement.classList.toggle('low', low); }
+    return low;
   },
 
   toast(msg, ms = 1400) {
@@ -49,17 +51,20 @@ export const UI = {
 
   menu(state) {
     this.el['btn-continue'].hidden = !(state.run && state.run.status === 'playing');
-    const b = state.best;
-    const parts = [`Étage le plus bas atteint : ${b.lowestFloor}`, `Victoires : ${b.wins}`];
-    if (b.bestTime != null) parts.push(`Meilleur temps : ${formatTime(b.bestTime)}`);
-    this.el['menu-best'].textContent = parts.join(' · ');
+    const lines = Object.keys(CONFIG.MODES).map((m) => {
+      const b = state.best[m];
+      const rec = b.wins ? `${stars(b.stars)} · record ${formatTime(b.bestTime)} · ${b.wins} victoire(s)` : `étage le plus bas : ${b.lowestFloor}`;
+      return `${CONFIG.MODES[m].label} : ${rec}`;
+    });
+    this.el['menu-best'].textContent = lines.join('\n');
     this.show('menu');
   },
 
-  end(won, run) {
+  end(won, run, starCount, record) {
     this.el['end-title'].textContent = won ? 'Évadé !' : 'Temps écoulé…';
+    this.el['end-stars'].textContent = won ? stars(starCount) : '';
     this.el['end-text'].textContent = won
-      ? `Tu as quitté la tour en ${formatTime(run.elapsed)}, avec ${run.hints} indice(s).`
+      ? `Tu as quitté la tour en ${formatTime(run.elapsed)}, avec ${run.hints} indice(s).${record ? ' Nouveau record !' : ''}`
       : `La tour t'a piégé à l'étage ${run.floor}.`;
     this.show('end');
   },

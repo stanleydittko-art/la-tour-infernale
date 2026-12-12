@@ -19,23 +19,34 @@
 
   <section id="screen-menu" class="screen">
     <h1>La Tour Infernale</h1>
-    <p class="tagline">Descends de la tour avant la fin du temps imparti.</p>
-    <button id="btn-new" class="btn primary">Nouvelle partie</button>
-    <button id="btn-continue" class="btn" hidden>Continuer</button>
-    <button id="btn-save-io" class="btn">Sauvegarde</button>
+    <p class="tagline">Résous les énigmes et descends de la tour avant la fin du temps.</p>
+    <button id="btn-continue" class="btn primary" hidden>Continuer la partie</button>
+    <button id="btn-new" class="btn primary">Tour complète · 45 min</button>
+    <button id="btn-court" class="btn">Mode court · 15 min</button>
+    <button id="btn-daily" class="btn">Défi du jour · même tour pour tous</button>
+    <div class="row">
+      <button id="btn-scores" class="btn">Records</button>
+      <button id="btn-save-io" class="btn">Sauvegarde</button>
+    </div>
+    <div class="row">
+      <button id="btn-set-sound" class="btn small-text"></button>
+      <button id="btn-set-music" class="btn small-text"></button>
+      <button id="btn-set-vibration" class="btn small-text"></button>
+    </div>
     <p id="menu-best" class="small"></p>
   </section>
 
   <section id="screen-game" class="screen" hidden>
     <header id="hud">
       <div class="hud-cell"><span class="hud-label">Temps</span><b id="hud-time">45:00</b></div>
-      <div class="hud-cell"><span class="hud-label">Étage</span><b id="hud-floor">150</b></div>
-      <div class="hud-cell"><span class="hud-label">Objets</span><b id="hud-steps">0/0</b></div>
+      <div class="hud-cell"><span class="hud-label">Étage</span><b id="hud-floor">60</b></div>
+      <div class="hud-cell"><span id="hud-steps-label" class="hud-label">Objets</span><b id="hud-steps">0/0</b></div>
       <button id="btn-hint" class="btn small-btn" aria-label="Indice">?</button>
       <button id="btn-pause" class="btn small-btn" aria-label="Pause">II</button>
     </header>
     <div id="stage-wrap">
       <canvas id="stage" width="720" height="400"></canvas>
+      <div id="seq-overlay" hidden></div>
       <div id="toast" hidden></div>
       <div id="pause-overlay" hidden>
         <p>Pause</p>
@@ -52,6 +63,7 @@
 
   <section id="screen-end" class="screen" hidden>
     <h1 id="end-title"></h1>
+    <p id="end-stars" class="big-stars"></p>
     <p id="end-text" class="tagline"></p>
     <button id="btn-replay" class="btn primary">Rejouer</button>
     <button id="btn-end-menu" class="btn">Menu</button>
@@ -66,6 +78,39 @@
       <button id="btn-save-export" class="btn">Générer le code</button>
       <button id="btn-save-import" class="btn">Importer le code</button>
       <button id="btn-save-close" class="btn">Fermer</button>
+    </div>
+  </div>
+
+  <div id="dialog-keypad" class="dialog" hidden>
+    <div class="dialog-box">
+      <h2>Cadenas à code</h2>
+      <ol id="keypad-clues" class="clues"></ol>
+      <div id="keypad-wheels" class="wheels"></div>
+      <p id="keypad-msg" class="small"></p>
+      <button id="btn-code-ok" class="btn primary">Valider</button>
+      <button id="btn-code-close" class="btn">Fermer</button>
+    </div>
+  </div>
+
+  <div id="dialog-scores" class="dialog" hidden>
+    <div class="dialog-box">
+      <h2>Records</h2>
+      <div id="scores-list" class="scores"></div>
+      <button id="btn-scores-close" class="btn">Fermer</button>
+    </div>
+  </div>
+
+  <div id="dialog-tuto" class="dialog" hidden>
+    <div class="dialog-box">
+      <h2>Comment jouer</h2>
+      <ul class="tuto">
+        <li>Déplace-toi avec ◀ et ▶.</li>
+        <li><b>Agir</b> : ramasse, lis ou actionne l'objet devant toi.</li>
+        <li>Résous l'énigme de l'étage : l'escalier s'ouvre, <b>Agir</b> devant lui pour descendre.</li>
+        <li>Les flammes coûtent du temps. Les sabliers cachés en rendent.</li>
+        <li><b>?</b> montre l'objectif mais coûte du temps.</li>
+      </ul>
+      <button id="btn-tuto-ok" class="btn primary">Compris !</button>
     </div>
   </div>
 

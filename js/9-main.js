@@ -1,14 +1,16 @@
 // 9-main.js — point d'entrée : câblage moteur ↔ UI/FX et boucle principale.
 import { CONFIG } from './1-config.js';
-import { STEP_TYPES } from './2-data.js';
+import { ITEM_KINDS, LEVER_COLORS, themeFor } from './2-data.js';
 import { state, Storage } from './3-state.js';
-import { Sfx } from './4-utils.js';
-import { GameEngine } from './5-engine.js';
+import { Sfx, Music, Haptic, dayNumber } from './4-utils.js';
+import { GameEngine, modeOf } from './5-engine.js';
+import './5-engine-puzzles.js';
 import { EffortBridge } from './6-bridge.js';
 import { Fx } from './7-fx.js';
 import { UI } from './8-ui.js';
 import { input, bindControls } from './8-ui-controls.js';
 import { bindSaveDialog } from './8-ui-save.js';
+import { Panels, bindPanels, bindSettings } from './8-ui-panels.js';
 
 let paused = false;
 let lastTime = 0;
@@ -17,52 +19,104 @@ let saveTimer = 0;
 const $ = (id) => document.getElementById(id);
 const playing = () => UI.current === 'game' && !paused && state.run && state.run.status === 'playing';
 
-function goMenu() { paused = false; UI.setPaused(false); UI.menu(state); }
+function goMenu() { paused = false; UI.setPaused(false); Music.stop(); Panels.hideSequence(); Panels.closeKeypad(); UI.menu(state); }
 
 function enterGame() {
   paused = false;
   UI.setPaused(false);
   UI.show('game');
+  Music.start();
 }
 
-function startNew() {
+function startNew(mode) {
   Sfx.unlock();
-  state.run = GameEngine.newRun((Date.now() ^ Math.floor(Math.random() * 4294967296)) >>> 0);
+  const seed = mode === 'daily' ? dayNumber() : (Date.now() ^ Math.floor(Math.random() * 4294967296)) >>> 0;
+  state.run = GameEngine.newRun(seed, mode);
   Storage.save();
   enterGame();
+  if (!state.settings.tutorialDone) {
+    paused = true;
+    Panels.showTutorial(() => { state.settings.tutorialDone = true; Storage.save(); paused = false; });
+  }
 }
 
 function setPaused(on) {
   if (UI.current !== 'game' || !state.run || state.run.status !== 'playing') return;
   paused = on;
   UI.setPaused(on);
-  if (on) Storage.save();
+  if (on) { Music.stop(); Storage.save(); } else Music.start();
 }
 
 function finish(won) {
-  const run = state.run, b = state.best;
+  const run = state.run, b = state.best[run.mode];
+  let starCount = 0, record = false;
   b.lowestFloor = Math.min(b.lowestFloor, run.floor);
   if (won) {
+    starCount = GameEngine.stars(run);
     b.wins += 1;
-    b.bestTime = b.bestTime == null ? run.elapsed : Math.min(b.bestTime, run.elapsed);
+    b.stars = Math.max(b.stars, starCount);
+    record = b.bestTime == null || run.elapsed < b.bestTime;
+    if (record) b.bestTime = run.elapsed;
+    const list = state.scores[run.mode];
+    list.push({ time: run.elapsed, stars: starCount, day: run.mode === 'daily' ? dayNumber() : 0 });
+    list.sort((a, c) => a.time - c.time);
+    list.length = Math.min(list.length, CONFIG.SCORES_KEPT);
   }
+  Music.stop();
+  Panels.closeKeypad();
   Storage.save();
-  setTimeout(() => UI.end(won, run), won ? 600 : 300);
+  setTimeout(() => UI.end(won, run, starCount, record), won ? 600 : 300);
 }
 
-// --- Événements du moteur → effets, sons, messages ---
-GameEngine.on('step', ({ type, x, left }) => {
-  Fx.burst(x, STEP_TYPES[type].color);
-  Fx.text(x, STEP_TYPES[type].label, STEP_TYPES[type].color);
-  Sfx.play('step');
-  UI.toast(left > 0 ? `${STEP_TYPES[type].done} Encore ${left}…` : `${STEP_TYPES[type].done} L'escalier est ouvert.`);
+// --- Événements du moteur → effets, sons, vibrations, messages ---
+const ROMAN = ['I', 'II', 'III'];
+GameEngine.on('step', ({ kind, x, left }) => {
+  Fx.burst(x, ITEM_KINDS[kind].color); Fx.text(x, ITEM_KINDS[kind].label, ITEM_KINDS[kind].color);
+  Sfx.play('step'); Haptic.vibrate(20);
+  UI.toast(`${ITEM_KINDS[kind].done}${left > 0 ? ` Encore ${left}…` : ''}`);
 });
-GameEngine.on('locked', ({ missing }) => { Sfx.play('locked'); UI.toast(`Escalier verrouillé : ${missing} objet(s) à trouver.`); });
+GameEngine.on('clue', ({ pos, text, x }) => {
+  Fx.text(x, `Indice ${ROMAN[pos]}`, '#c9c2dd'); Sfx.play('clue'); Haptic.vibrate(15);
+  UI.toast(`Indice ${ROMAN[pos]} : ${text}`, 3000);
+});
+GameEngine.on('sequence', ({ seq, x }) => {
+  Panels.showSequence(seq); Fx.text(x, 'Mémorise !', '#c9c2dd'); Sfx.play('clue'); UI.toast('Mémorise l\'ordre des leviers !', 2000);
+});
+GameEngine.on('lever', ({ ok, x, c, prog, need }) => {
+  if (ok) { Fx.burst(x, LEVER_COLORS[c].color, 8); Sfx.play('lever'); Haptic.vibrate(15); UI.toast(`Levier ${prog}/${need}`, 900); }
+  else { Fx.text(x, `−${CONFIG.WRONG_LEVER_PENALTY_SEC} s`, '#e05252'); Sfx.play('wrong'); Haptic.vibrate(60); UI.toast('Mauvais levier ! On recommence.'); }
+});
+GameEngine.on('need', () => { Sfx.play('locked'); UI.toast('Il manque une moitié de clé.'); });
+GameEngine.on('craft', ({ x }) => { Fx.burst(x, '#f2c14e', 20); Sfx.play('craft'); Haptic.vibrate([20, 30, 20]); UI.toast('Clé assemblée !'); });
+GameEngine.on('stage', ({ done, boss }) => {
+  Panels.hideSequence(); Fx.flashScreen('#fff'); Sfx.play('stage');
+  UI.toast(done ? 'L\'escalier est ouvert !' : 'Étape suivante !', 1600);
+  if (boss && done) Fx.text(50, 'Gardien vaincu !', '#ff6b6b');
+});
+GameEngine.on('keypad', () => Panels.openKeypad(GameEngine.codeClues(state.run)));
+GameEngine.on('unlocked', () => { Sfx.play('craft'); Haptic.vibrate([20, 30, 20]); });
+GameEngine.on('wrongcode', () => {
+  Sfx.play('wrong'); Haptic.vibrate(60);
+  Panels.keypadMessage(`Code faux ! −${CONFIG.WRONG_CODE_PENALTY_SEC} s`);
+});
+GameEngine.on('locked', () => { Sfx.play('locked'); UI.toast('Escalier verrouillé : termine l\'énigme.'); });
 GameEngine.on('nothing', () => UI.toast('Rien ici…', 700));
-GameEngine.on('descend', () => { Fx.flashScreen('#000'); Sfx.play('descend'); Storage.save(); });
+GameEngine.on('hazard', ({ x }) => {
+  Fx.shakeScreen(); Fx.flashScreen('#ff3d1f'); Fx.text(x, `−${CONFIG.HAZARD_PENALTY_SEC} s`, '#ff8a3d');
+  Sfx.play('hazard'); Haptic.vibrate(120); UI.toast('Brûlé !', 900);
+});
+GameEngine.on('bonus', ({ x }) => {
+  Fx.burst(x, '#e8d9a8', 16); Fx.text(x, `+${CONFIG.BONUS_TIME_SEC} s`, '#e8d9a8'); Sfx.play('bonus'); Haptic.vibrate(30);
+  UI.toast(`Sablier trouvé ! +${CONFIG.BONUS_TIME_SEC} s`);
+});
+GameEngine.on('descend', ({ floor, boss, dark }) => {
+  Fx.flashScreen('#000'); Sfx.play('descend'); Storage.save(); Panels.hideSequence();
+  const name = themeFor(floor, modeOf(state.run.mode).floors).name;
+  UI.toast(boss ? 'Salle du Gardien !' : `Étage ${floor} · ${name}${dark ? ' (sombre)' : ''}`, boss ? 2200 : 1300);
+});
 GameEngine.on('hint', () => Sfx.play('hint'));
-GameEngine.on('won', () => { Fx.flashScreen('#fff'); Sfx.play('won'); finish(true); });
-GameEngine.on('lost', () => { Sfx.play('lost'); finish(false); });
+GameEngine.on('won', () => { Fx.flashScreen('#fff'); Sfx.play('won'); Haptic.vibrate([80, 60, 80, 60, 200]); finish(true); });
+GameEngine.on('lost', () => { Sfx.play('lost'); Haptic.vibrate(300); finish(false); });
 
 // --- Actions du joueur ---
 function onAction() {
@@ -78,6 +132,10 @@ function onHint() {
     () => UI.toast('Indice indisponible.'));
 }
 
+function onSubmitCode(digits) {
+  return playing() ? GameEngine.submitCode(state.run, digits) : false;
+}
+
 // --- Boucle principale ---
 function frame(now) {
   const dt = Math.min((now - lastTime) / 1000, CONFIG.DT_MAX);
@@ -89,21 +147,24 @@ function frame(now) {
       if (saveTimer >= CONFIG.AUTOSAVE_SEC) { saveTimer = 0; Storage.save(); }
     }
     Fx.draw(state.run, paused ? 0 : dt);
-    UI.hud(state.run);
+    Music.tense = UI.hud(state.run) === true;
   }
   requestAnimationFrame(frame);
 }
 
 function init() {
   Storage.load();
-  Sfx.enabled = state.settings.sound;
   UI.init();
   Fx.init(UI.el.stage);
   bindControls({ onAction, onHint, onPause: () => setPaused(!paused) });
-  bindSaveDialog({ onImported: () => UI.menu(state) });
+  bindSaveDialog({ onImported: () => { bindSettingsState(); UI.menu(state); } });
+  bindPanels({ onSubmitCode });
+  bindSettings();
 
-  $('btn-new').addEventListener('click', startNew);
-  $('btn-replay').addEventListener('click', startNew);
+  $('btn-new').addEventListener('click', () => startNew('normal'));
+  $('btn-court').addEventListener('click', () => startNew('court'));
+  $('btn-daily').addEventListener('click', () => startNew('daily'));
+  $('btn-replay').addEventListener('click', () => startNew(state.run ? state.run.mode : CONFIG.DEFAULT_MODE));
   $('btn-continue').addEventListener('click', () => { Sfx.unlock(); enterGame(); });
   $('btn-resume').addEventListener('click', () => setPaused(false));
   $('btn-quit').addEventListener('click', () => { Storage.save(); goMenu(); });
@@ -115,6 +176,14 @@ function init() {
   }
   goMenu();
   requestAnimationFrame((t) => { lastTime = t; frame(t); });
+}
+
+// Après un import de sauvegarde, réapplique les réglages son / musique / vibrations.
+function bindSettingsState() {
+  Sfx.enabled = state.settings.sound; Music.enabled = state.settings.music; Haptic.enabled = state.settings.vibration;
+  for (const [id, key, label] of [['btn-set-sound', 'sound', 'Son'], ['btn-set-music', 'music', 'Musique'], ['btn-set-vibration', 'vibration', 'Vibrations']]) {
+    $(id).textContent = `${label} : ${state.settings[key] ? 'oui' : 'non'}`;
+  }
 }
 
 init();

@@ -1,15 +1,16 @@
 // 1-config.js — constantes et équilibrage. Aucun nombre magique ailleurs.
 export const CONFIG = {
   MODE: 'DEV',                 // 'DEV' (récompenses directes) | 'COMMERCIAL' (via EffortBridge)
-  VERSION: '0.2.2',            // numéro affiché dans le menu
-  SAVE_VERSION: 2,
+  VERSION: '0.3.0',            // numéro affiché dans le menu
+  SAVE_VERSION: 3,
   SAVE_KEY: 'tour-infernale-save',
 
   DEFAULT_MODE: 'normal',
   MODES: {
-    normal: { label: 'Tour complète', time: 45 * 60, floors: 60, bossEvery: 20 },
-    court:  { label: 'Mode court',    time: 15 * 60, floors: 20, bossEvery: 10 },
-    daily:  { label: 'Défi du jour',  time: 45 * 60, floors: 60, bossEvery: 20 },
+    // tutorial = nombre d'étages du début qui ne contiennent que des clés à ramasser
+    normal: { label: 'Tour complète', time: 45 * 60, floors: 30, bossEvery: 10, tutorial: 2 },
+    court:  { label: 'Mode court',    time: 15 * 60, floors: 10, bossEvery: 5,  tutorial: 1 },
+    daily:  { label: 'Défi du jour',  time: 45 * 60, floors: 30, bossEvery: 10, tutorial: 2 },
   },
 
   // Géométrie d'un étage (unités logiques, 0 → FLOOR_WIDTH)
@@ -21,19 +22,25 @@ export const CONFIG = {
   ITEM_MIN_GAP: 10,
   ITEM_MAX_COUNT: 6,
 
-  PLAYER_SPEED: 10,            // unités / seconde
+  PLAYER_SPEED: 18,            // unités / seconde
   REACH: 5,                    // portée d'interaction
 
   // Énigmes
-  TUTORIAL_FLOORS: 4,          // les premiers étages ne contiennent que des clés à ramasser
-  KEYS_UNTIL_DEPTH: 20,        // jusqu'à cette profondeur, « clés » reste possible
   EXTRA_KEY_CHANCE: [0.5, 0.2],
   CODE_LEN: 3,
-  CODE_EXPR_AT: [20, 40],      // profondeurs où les indices deviennent des calculs
+  REVEAL_SLOTS: 5,             // indices / runes mémorisables par étape
+  // Les seuils de difficulté sont des parts de la profondeur (0 = sommet, 1 = bas de la tour)
+  CODE_EXPR_AT: [0.35, 0.7],   // les indices du cadenas deviennent des calculs
   SEQ_BASE: 3,                 // longueur de la séquence de leviers
-  SEQ_BONUS_AT: [25, 45],      // profondeurs où elle s'allonge
+  SEQ_BONUS_AT: [0.4, 0.75],   // la séquence de leviers s'allonge
   BOSS_BONUS: 1,               // difficulté en plus dans une salle de gardien
   SEQ_SHOW_SEC: 4,
+  PANEL_PENALTY_SEC: 5,        // erreur sur un mini-jeu (Simon, lampes, horloge, mot, suite)
+  SIMON_LEN: [3, 7],           // longueur de la séquence (début → fond de la tour)
+  LAMPS_PRESSES: [3, 7],       // nombre d'interrupteurs à retrouver
+  SIMON_FLASH_MS: 520,
+  PANEL_LEVEL_AT: [0.35, 0.7], // niveaux de difficulté des énigmes à panneau (horloge, suite)
+  WORD5_AT: 0.5,               // à partir de cette profondeur, le mot a 5 lettres
 
   // Pénalités / bonus de temps
   HINT_PENALTY_SEC: 20,

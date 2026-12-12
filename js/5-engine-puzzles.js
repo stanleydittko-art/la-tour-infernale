@@ -1,12 +1,12 @@
 // 5-engine-puzzles.js — énigmes (ZÉRO DOM). Étend GameEngine : génération, interactions, indices.
 // Types : keys (ramasser), code (cadenas), levers (séquence à mémoriser), combine (assembler une clé).
 import { CONFIG } from './1-config.js';
-import { KEY_ITEMS, CONSUMABLE, LEVER_COLORS } from './2-data.js';
+import { KEY_ITEMS, CONSUMABLE, LEVER_COLORS, PANEL_TYPES, PUZZLE_NAMES } from './2-data.js';
 import { shuffle } from './4-utils.js';
 import { GameEngine } from './5-engine.js';
 
 // Positions réparties sur l'étage, espacées d'au moins ITEM_MIN_GAP, dans un ordre aléatoire.
-function placeItems(rnd, n) {
+export function placeItems(rnd, n) {
   const lo = CONFIG.ITEM_MIN_X, hi = CONFIG.ITEM_MAX_X, xs = [];
   for (let tries = 0; xs.length < n && tries < 80; tries++) {
     const x = lo + rnd() * (hi - lo);
@@ -26,17 +26,12 @@ function exprFor(rnd, d, level) {
   return c ? `${a}×${b}+${c}` : `${a}×${b}`;
 }
 
-const atDepth = (list, k) => list.filter((t) => k >= t).length;
+const atDepth = (list, depth) => list.filter((t) => depth >= t).length;
 
 Object.assign(GameEngine, {
-  pickType(rnd, k) {
-    if (k < CONFIG.TUTORIAL_FLOORS) return 'keys';
-    const pool = ['code', 'levers', 'combine'];
-    if (k < CONFIG.KEYS_UNTIL_DEPTH) pool.push('keys');
-    return pool[Math.floor(rnd() * pool.length)];
-  },
-
-  genStage(rnd, type, k, boss) {
+  genStage(rnd, type, depth, boss) {
+    const k = depth;
+    if (PANEL_TYPES.includes(type)) return this.genPanelStage(rnd, type, depth, boss);
     const extra = boss ? CONFIG.BOSS_BONUS : 0;
     if (type === 'keys') {
       const n = 1 + CONFIG.EXTRA_KEY_CHANCE.filter((c) => rnd() < c).length;
@@ -64,7 +59,7 @@ Object.assign(GameEngine, {
 
   advance(run, L) {
     run.stage += 1; run.taken = []; run.prog = 0; run.seen = false;
-    run.revealed = Array(CONFIG.CODE_LEN).fill(false);
+    run.revealed = Array(CONFIG.REVEAL_SLOTS).fill(false);
     this.emit('stage', { index: run.stage, total: L.stages.length, done: run.stage >= L.stages.length, boss: L.boss });
   },
 
@@ -110,12 +105,14 @@ Object.assign(GameEngine, {
         return 'need';
       case 'plaque':
         run.revealed[it.pos] = true;
-        this.emit('clue', { pos: it.pos, text: it.text, x: it.x });
+        this.emit('clue', { label: `Indice ${['I', 'II', 'III'][it.pos]}`, text: it.text, x: it.x });
         return 'clue';
       case 'seq':
         run.seen = true;
         this.emit('sequence', { seq: [...st.seq], x: it.x });
         return 'sequence';
+      case 'panel': case 'note': case 'rune':
+        return this.usePanelItem(run, L, st, i);
       default: {                                                  // lever
         const ok = it.c === st.seq[run.prog];
         if (ok) run.prog += 1; else { run.prog = 0; run.timeLeft = Math.max(1, run.timeLeft - CONFIG.WRONG_LEVER_PENALTY_SEC); }
@@ -177,6 +174,7 @@ Object.assign(GameEngine, {
     if (st.type === 'levers') {
       return run.seen ? items.find((it) => it.kind === 'lever' && it.c === st.seq[run.prog]) : items.find((it) => it.kind === 'seq');
     }
+    if (PANEL_TYPES.includes(st.type)) return this.panelTarget(run, st, items);
     const parts = items.filter((it) => it.kind === 'part' && !run.taken.includes(it.i));
     return parts.length ? nearest(parts) : items.find((it) => it.kind === 'bench');
   },
@@ -185,11 +183,12 @@ Object.assign(GameEngine, {
   progress(run) {
     const L = this.layoutOf(run), st = L.stages[run.stage];
     if (!st) return { label: 'Escalier', text: 'Ouvert' };
-    const label = { keys: 'Objets', code: 'Indices', levers: 'Leviers', combine: 'Pièces' }[st.type];
+    const label = { keys: 'Objets', code: 'Indices', levers: 'Leviers', combine: 'Pièces', clock: 'Horloge', word: 'Runes' }[st.type] || PUZZLE_NAMES[st.type];
     let text = `${run.taken.length}/2`;                                   // combine
     if (st.type === 'keys') text = `${run.taken.length}/${st.items.length}`;
     else if (st.type === 'code') text = `${run.revealed.filter(Boolean).length}/${st.code.length}`;
     else if (st.type === 'levers') text = `${run.prog}/${st.seq.length}`;
+    else if (PANEL_TYPES.includes(st.type)) text = this.panelProgress(run, st);
     return { label: L.boss ? `Gardien ${run.stage + 1}/${L.stages.length}` : label, text };
   },
 

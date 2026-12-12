@@ -1,17 +1,40 @@
 // 5-engine.js — logique PURE (ZÉRO DOM). Noyau : étages, déplacement, temps, dangers.
 // Les énigmes sont dans 5-engine-puzzles.js (étend GameEngine via Object.assign).
 import { CONFIG } from './1-config.js';
-import { themeIndex } from './2-data.js';
+import { themeIndex, PUZZLE_TYPES } from './2-data.js';
 import { mulberry32, floorSeed, clamp, shuffle } from './4-utils.js';
 
 const listeners = {};
 let cache = { key: '', value: null };
+let schedCache = { key: '', value: null };
 
 export const modeOf = (mode) => CONFIG.MODES[mode] || CONFIG.MODES[CONFIG.DEFAULT_MODE];
+export const isBossFloor = (M, floor) => floor > 0 && floor < M.floors && floor % M.bossEvery === 0;
 
 export const GameEngine = {
   on(evt, fn) { (listeners[evt] = listeners[evt] || []).push(fn); },
   emit(evt, data) { (listeners[evt] || []).forEach((fn) => fn(data)); },
+
+  // Programme des énigmes de toute la tour (index = profondeur). Jamais deux étages de suite avec la même énigme :
+  // on tire dans un « sac » où chaque type apparaît une fois avant de recommencer.
+  schedule(seed, mode) {
+    const key = `${seed}:${mode}`;
+    if (schedCache.key === key) return schedCache.value;
+    const M = modeOf(mode), rnd = mulberry32((seed ^ 0x5EED) >>> 0), out = [];
+    let bag = [], last = null;
+    for (let k = 0; k < M.floors; k++) {
+      if (k < M.tutorial) { out.push('keys'); last = 'keys'; continue; }
+      if (isBossFloor(M, M.floors - k)) { out.push('boss'); continue; }
+      if (!bag.length) {
+        bag = shuffle(rnd, PUZZLE_TYPES);
+        if (bag[0] === last) [bag[0], bag[bag.length - 1]] = [bag[bag.length - 1], bag[0]];
+      }
+      last = bag.shift();
+      out.push(last);
+    }
+    schedCache = { key, value: out };
+    return out;
+  },
 
   // Disposition d'un étage : déterministe selon (seed, étage, mode). Les escaliers alternent de côté.
   buildFloor(seed, floor, mode) {
@@ -19,10 +42,11 @@ export const GameEngine = {
     if (cache.key === key) return cache.value;
     const M = modeOf(mode), rnd = mulberry32(floorSeed(seed, floor));
     const k = M.floors - floor;                                   // profondeur (0 en haut)
-    const boss = floor > 0 && floor < M.floors && floor % M.bossEvery === 0;
+    const depth = M.floors > 1 ? k / (M.floors - 1) : 0;          // 0 en haut, 1 en bas
+    const boss = isBossFloor(M, floor);
     const ti = themeIndex(floor, M.floors);
-    const types = boss ? shuffle(rnd, ['code', 'levers', 'combine']) : [this.pickType(rnd, k)];
-    const stages = types.map((t) => this.genStage(rnd, t, k, boss));
+    const types = boss ? shuffle(rnd, PUZZLE_TYPES).slice(0, 3) : [this.schedule(seed, mode)[k]];
+    const stages = types.map((t) => this.genStage(rnd, t, depth, boss));
 
     const hazards = [];
     if (!boss && ti >= CONFIG.HAZARD_FROM_THEME) {
@@ -58,7 +82,7 @@ export const GameEngine = {
 
   resetFloor(run) {
     run.stage = 0; run.taken = []; run.prog = 0;
-    run.revealed = Array(CONFIG.CODE_LEN).fill(false);
+    run.revealed = Array(CONFIG.REVEAL_SLOTS).fill(false);
     run.seen = false; run.bonus = false; run.inv = 0;
   },
 

@@ -49,11 +49,12 @@ await test('taille : aucun fichier JS ne dépasse 600 lignes', () => {
 });
 
 const { CONFIG } = await load('1-config.js');
-const { ITEM_KINDS, LEVER_COLORS, THEMES, themeFor, themeIndex } = await load('2-data.js');
+const { ITEM_KINDS, LEVER_COLORS, THEMES, themeFor, themeIndex, PUZZLE_TYPES, PANEL_TYPES, WORDS } = await load('2-data.js');
 const { state, Storage, normalizeRun, defaultState } = await load('3-state.js');
 const { formatTime, mulberry32, dayNumber, shuffle } = await load('4-utils.js');
 const { GameEngine } = await load('5-engine.js');
 await load('5-engine-puzzles.js');
+await load('5-engine-panels.js');
 const { EffortBridge } = await load('6-bridge.js');
 
 const MODES = Object.keys(CONFIG.MODES);
@@ -92,6 +93,40 @@ await test('utils : formatTime, RNG, mélange, jour', () => {
 });
 
 // --- Génération des étages ----------------------------------------------
+function fits(terms, answer) {                                      // la suite suit-elle une règle connue ?
+  const t = terms, d = t.slice(1).map((v, i) => v - t[i]), q = t.slice(1).map((v, i) => v / t[i]);
+  if (d.every((v) => v === d[0]) && answer === t.at(-1) + d[0]) return true;                      // arithmétique
+  if (q.every((v) => v === q[0]) && answer === t.at(-1) * q[0]) return true;                      // géométrique
+  if (d.slice(1).every((v, i) => v === d[i] + 1) && answer === t.at(-1) + d.at(-1) + 1) return true; // différences croissantes
+  if (t.slice(2).every((v, i) => v === t[i] + t[i + 1]) && answer === t.at(-1) + t.at(-2)) return true; // Fibonacci
+  const r = Math.sqrt(t[0]);
+  return Number.isInteger(r) && t.every((v, i) => v === (r + i) ** 2) && answer === (r + t.length) ** 2;   // carrés
+}
+function checkPanelStage(st) {
+  const panels = st.items.filter((i) => i.kind === 'panel');
+  assert(panels.length === 1, 'un seul panneau par étape');
+  if (st.type === 'simon') assert(st.seq.length >= CONFIG.SIMON_LEN[0] && st.seq.length <= CONFIG.SIMON_LEN[1] && st.seq.every((v) => v >= 0 && v < 4), 'simon');
+  if (st.type === 'lamps') {
+    assert(!st.grid.every(Boolean) && st.presses.length >= 1, 'lampes : déjà résolu');
+    assert(st.presses.reduce((g, i) => GameEngine.lampsToggle(g, i), st.grid).every(Boolean), 'lampes : insoluble');
+  }
+  if (st.type === 'clock') {
+    assert(st.answer.h >= 1 && st.answer.h <= 12 && st.answer.m >= 0 && st.answer.m < 60 && st.answer.m % 5 === 0, 'horloge : réponse');
+    let m = st.text.match(/sur (\d+) h (\d+)\./), h, mm;
+    if (m) { h = +m[1]; mm = +m[2]; } else {
+      m = st.text.match(/Il est (\d+) h (\d+)\. Dans (.+?),/); assert(m, 'horloge : texte ' + st.text);
+      const off = { 'un quart d\'heure': 15, 'une demi-heure': 30, 'trois quarts d\'heure': 45 }[m[3]] ?? parseInt(m[3], 10);
+      const total = +m[1] * 60 + +m[2] + off; h = ((Math.floor(total / 60) + 11) % 12) + 1; mm = total % 60;
+    }
+    assert(h === st.answer.h && mm === st.answer.m, `horloge : « ${st.text} » ≠ ${st.answer.h}:${st.answer.m}`);
+  }
+  if (st.type === 'word') {
+    assert(WORDS[st.word.length].includes(st.word) && st.letters.join('') !== st.word && [...st.letters].sort().join('') === [...st.word].sort().join(''), 'mot');
+    assert(st.items.filter((i) => i.kind === 'rune').length === st.word.length, 'runes');
+  }
+  if (st.type === 'suite') assert(st.answer <= 99 && st.terms.length >= 4 && fits(st.terms, st.answer), `suite : ${st.terms} → ${st.answer}`);
+}
+
 const evalExpr = (t) => t.split('+').map((p) => p.split('×').reduce((a, n) => a * Number(n), 1)).reduce((a, b) => a + b, 0);
 
 await test('étages : génération déterministe et valide (tous les modes)', () => {
@@ -119,6 +154,7 @@ await test('étages : génération déterministe et valide (tous les modes)', ()
             assert(new Set(st.seq).size === st.seq.length && st.seq.every((c) => c < n) && st.seq.length <= n, 'séquence');
             assert(st.items.filter((i) => i.kind === 'seq').length === 1, 'tableau de séquence');
           }
+          if (PANEL_TYPES.includes(st.type)) checkPanelStage(st);
           if (st.type === 'combine') assert(st.items.filter((i) => i.kind === 'part').length === 2 && st.items.some((i) => i.kind === 'bench'), 'combine');
         }
       }
@@ -132,43 +168,70 @@ await test('difficulté : début tutoriel, puis tous les types d\'énigmes, dang
   for (let seed = 1; seed <= 40; seed++) {
     for (let floor = M.floors; floor > 0; floor--) {
       const L = GameEngine.buildFloor(seed, floor, 'normal'), k = M.floors - floor, ti = themeIndex(floor, M.floors);
-      if (k < CONFIG.TUTORIAL_FLOORS) assert(L.stages.every((s) => s.type === 'keys'), 'tutoriel : seulement des clés');
+      if (k < M.tutorial) assert(L.stages.every((s) => s.type === 'keys'), 'tutoriel : seulement des clés');
       if (!L.boss) seen.add(L.stages[0].type);
       if (ti < CONFIG.HAZARD_FROM_THEME) hazardsEarly += L.hazards.length; else hazardsLate += L.hazards.length;
       if (ti < CONFIG.DARK_FROM_THEME) darkEarly += L.dark ? 1 : 0; else darkLate += L.dark ? 1 : 0;
       if (L.bonus) bonus++;
     }
   }
-  assert(['keys', 'code', 'levers', 'combine'].every((t) => seen.has(t)), `types vus : ${[...seen]}`);
+  assert(['keys', ...PUZZLE_TYPES].every((t) => seen.has(t)), `types vus : ${[...seen]}`);
   assert(hazardsEarly === 0 && hazardsLate > 0 && darkEarly === 0 && darkLate > 0 && bonus > 0, 'dangers / obscurité / bonus mal répartis');
 });
 
+await test('programme : jamais deux étages de suite avec la même énigme, tous les types utilisés', () => {
+  for (const mode of MODES) {
+    const M = CONFIG.MODES[mode], seen = new Set();
+    for (let seed = 1; seed <= 80; seed++) {
+      const sched = GameEngine.schedule(seed, mode);
+      assert(sched.length === M.floors, 'longueur du programme');
+      sched.forEach((t, k) => {
+        if (k < M.tutorial) assert(t === 'keys', 'tutoriel');
+        if (k > M.tutorial && t !== 'boss' && sched[k - 1] !== 'boss') assert(t !== sched[k - 1], `${mode} graine ${seed} : « ${t} » deux fois de suite (profondeur ${k})`);
+        seen.add(t);
+      });
+      for (let floor = M.floors; floor > 0; floor--) {
+        const L = GameEngine.buildFloor(seed, floor, mode), types = L.stages.map((s) => s.type);
+        if (L.boss) assert(new Set(types).size === 3, `gardien : types distincts (${types})`);
+        else assert(types[0] === sched[M.floors - floor], 'étage ≠ programme');
+      }
+    }
+    assert(mode === 'court' || PUZZLE_TYPES.every((t) => seen.has(t)), `${mode} : types manquants`);
+  }
+});
+
 // --- Joueur automatique --------------------------------------------------
-// Joue en connaissant tout ; applique le cadenas ; retourne la partie terminée.
+// Joue en connaissant tout (déplacement + réponses exactes). Temps de réflexion humain estimé par type d'énigme.
+const THINK = { keys: 2, code: 25, levers: 15, combine: 6, simon: 18, lamps: 35, clock: 25, word: 30, suite: 20 };
+const ANSWER = { simon: (st) => st.seq, lamps: (st) => st.presses, clock: (st) => st.answer, word: (st) => st.word, suite: (st) => st.answer };
 function bot(seed, mode) {
   const run = GameEngine.newRun(seed, mode), dt = 1 / 30;
-  let guard = 0;
+  let guard = 0, think = 0;
   while (run.status === 'playing' && guard++ < 2e6) {
     const t = GameEngine.nextTarget(run), input = { left: false, right: false };
     if (Math.abs(t.x - run.x) > CONFIG.REACH * 0.5) { if (t.x > run.x) input.right = true; else input.left = true; }
     GameEngine.update(run, dt, input);
     if (!input.left && !input.right && run.status === 'playing') {
-      if (GameEngine.interact(run) === 'keypad') GameEngine.submitCode(run, GameEngine.layoutOf(run).stages[run.stage].code);
+      const st = GameEngine.layoutOf(run).stages[run.stage], stage0 = run.stage, floor0 = run.floor;
+      const r = GameEngine.interact(run);
+      if (r === 'keypad') GameEngine.submitCode(run, st.code);
+      else if (r === 'panel') GameEngine.submitPanel(run, ANSWER[st.type](st));
+      if (st && run.floor === floor0 && run.stage !== stage0) think += THINK[st.type];
     }
   }
-  return run;
+  return { run, think, total: run.elapsed + think };
 }
 
 await test('partie : un joueur parfait gagne chaque mode avec de la marge', () => {
   const log = [];
   for (const mode of MODES) {
-    const M = CONFIG.MODES[mode], run = bot(2024, mode);
+    const M = CONFIG.MODES[mode], { run, total } = bot(2024, mode);
     assert(run.status === 'won' && run.floor === 0, `${mode} : statut ${run.status}, étage ${run.floor}`);
-    assert(run.elapsed < M.time * 0.6, `${mode} : trop long pour un joueur parfait (${formatTime(run.elapsed)})`);
-    assert(run.elapsed > M.time * 0.1, `${mode} : trop court (${formatTime(run.elapsed)}) — jeu trop facile`);
-    log.push(`${mode} ${formatTime(run.elapsed)}/${formatTime(M.time)}`);
+    assert(total < M.time * 0.6, `${mode} : trop long pour un joueur parfait (${formatTime(total)})`);
+    assert(total > M.time * 0.15, `${mode} : trop court (${formatTime(total)}) — jeu trop facile`);
+    log.push(`${mode} ${formatTime(total)}/${formatTime(M.time)}`);
   }
-  console.log(`   (joueur parfait : ${log.join(' · ')})`);
+  console.log(`   (joueur parfait, réflexion comprise : ${log.join(' · ')})`);
 });
 
 await test('partie : sans rien faire, on perd à la fin du temps', () => {
@@ -255,6 +318,23 @@ await test('version : numéro affiché dans le menu', () => {
   assert(readFileSync(join(JS_DIR, '8-ui.js'), 'utf8').includes('CONFIG.VERSION'), 'version non affichée');
 });
 
+await test('énigmes à panneau : mauvaise réponse pénalisée, bonne réponse ouvre', () => {
+  const WRONG = { simon: (st) => st.seq.map((v) => (v + 1) % 4), lamps: () => [], clock: (st) => ({ h: (st.answer.h % 12) + 1, m: st.answer.m }), word: () => 'XXXX', suite: (st) => st.answer + 1 };
+  for (const type of PANEL_TYPES) {
+    const f = findFloor(type), run = runAt(f), st = f.L.stages[0];
+    let data = null;
+    GameEngine.on('panel', (d) => { data = d; });
+    for (const it of st.items.filter((i) => i.kind === 'note' || i.kind === 'rune')) { goto(run, it.x); GameEngine.interact(run); }
+    goto(run, st.items.find((i) => i.kind === 'panel').x);
+    assert(GameEngine.interact(run) === 'panel' && data && data.game === type, `${type} : panneau non ouvert`);
+    if (type === 'word') assert(data.letters.every(Boolean) && data.length === st.word.length, 'mot : runes lues');
+    if (type === 'clock') assert(data.note === st.text, 'horloge : parchemin lu');
+    const t0 = run.timeLeft;
+    assert(GameEngine.submitPanel(run, WRONG[type](st)) === false && run.timeLeft === t0 - CONFIG.PANEL_PENALTY_SEC, `${type} : mauvaise réponse`);
+    assert(GameEngine.submitPanel(run, ANSWER[type](st)) === true && run.stage === 1, `${type} : bonne réponse`);
+  }
+});
+
 await test('gardien : trois énigmes à la suite avant l\'escalier', () => {
   const f = findFloor('code', 'court', true) || null;
   assert(f.L.boss && f.L.stages.length === 3, 'salle de gardien');
@@ -265,7 +345,7 @@ await test('escalier verrouillé, objet unique ramassé une seule fois', () => {
   goto(run, f.L.stairsX);
   assert(GameEngine.interact(run) === 'locked' && run.floor === f.floor, 'escalier ouvert trop tôt');
   const it = f.L.stages[0].items[0]; goto(run, it.x);
-  assert(GameEngine.interact(run) === 'step' && run.taken.length === 1, 'ramassage');
+  assert(GameEngine.interact(run) === 'step' && (run.taken.length === 1 || run.stage === 1), 'ramassage');
 });
 
 await test('dangers et bonus : flammes pénalisent, sablier ajoute du temps', () => {
@@ -310,12 +390,14 @@ await test('sauvegarde : migration, valeurs sûres, export/import', () => {
   assert(JSON.stringify(Storage.migrate(null)) === JSON.stringify(defaultState()), 'null → défaut');
   assert(Storage.migrate('abc').run === null, 'texte → défaut');
   const v1 = Storage.migrate({ v: 1, best: { wins: 3, lowestFloor: 10 }, run: { floor: 5, done: [0] }, settings: { sound: false } });
-  assert(v1.v === CONFIG.SAVE_VERSION && v1.run === null && v1.best.normal.wins === 0 && v1.settings.sound === false, 'migration v1 → v2');
+  assert(v1.v === CONFIG.SAVE_VERSION && v1.run === null && v1.best.normal.wins === 0 && v1.settings.sound === false, 'migration v1 → actuelle');
+  const v2 = Storage.migrate({ v: 2, run: { floor: 40 }, best: { normal: { wins: 5, lowestFloor: 3 } }, scores: { normal: [{ time: 10 }] }, settings: { music: false, tutorialDone: true } });
+  assert(v2.v === CONFIG.SAVE_VERSION && v2.run === null && v2.best.normal.wins === 0 && v2.scores.normal.length === 0 && v2.settings.music === false && v2.settings.tutorialDone === true, 'migration v2 → v3');
   const v0 = Storage.migrate({ best: { wins: 3 } });
   assert(v0.v === CONFIG.SAVE_VERSION && v0.best.court.lowestFloor === CONFIG.MODES.court.floors, 'sauvegarde sans version');
   const bad = normalizeRun({ mode: 'zzz', floor: -5, x: 9999, timeLeft: 'x', taken: [1, 'a', -2, 99], revealed: [1, 0], status: 'zzz', stage: 50 });
   assert(bad.mode === 'normal' && bad.floor === 0 && bad.x === CONFIG.FLOOR_WIDTH && bad.timeLeft === CONFIG.MODES.normal.time, 'normalizeRun (bornes)');
-  assert(bad.taken.length === 1 && bad.revealed.length === CONFIG.CODE_LEN && bad.revealed[0] === true && bad.stage === 3 && bad.status === 'playing', 'normalizeRun (listes)');
+  assert(bad.taken.length === 1 && bad.revealed.length === CONFIG.REVEAL_SLOTS && bad.revealed[0] === true && bad.stage === 3 && bad.status === 'playing', 'normalizeRun (listes)');
   state.run = GameEngine.newRun(11, 'court'); state.best.court.wins = 2;
   state.scores.court = [{ time: 400, stars: 3, day: 0 }, { time: 300, stars: 2, day: 0 }];
   const code = Storage.exportCode();

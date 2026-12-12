@@ -41,7 +41,7 @@ export function normalizeRun(r) {
     stage: int(r.stage, 0, 0, 3),
     taken: Array.isArray(r.taken) ? r.taken.filter((i) => Number.isInteger(i) && i >= 0 && i < CONFIG.ITEM_MAX_COUNT) : [],
     prog: int(r.prog, 0, 0, CONFIG.ITEM_MAX_COUNT),
-    revealed: Array.from({ length: CONFIG.CODE_LEN }, (_, i) => !!(Array.isArray(r.revealed) && r.revealed[i])),
+    revealed: Array.from({ length: CONFIG.REVEAL_SLOTS }, (_, i) => !!(Array.isArray(r.revealed) && r.revealed[i])),
     seen: !!r.seen,
     bonus: !!r.bonus,
     inv: 0,
@@ -57,6 +57,8 @@ export function normalizeRun(r) {
 const MIGRATIONS = {
   // v1 → v2 : nouvelles énigmes, 60 étages, records par mode. La partie en cours et les records sont réinitialisés.
   1: (d) => ({ ...d, v: 2, run: null, best: null, scores: null }),
+  // v2 → v3 : 30 étages, nouvelles énigmes, programme de la tour. Partie en cours et records réinitialisés.
+  2: (d) => ({ ...d, v: 3, run: null, best: null, scores: null }),
 };
 
 function migrate(raw) {

@@ -8,7 +8,26 @@ export const ITEM_KINDS = {
   seq:    { label: 'Tableau', done: '',                         color: '#c9c2dd' },
   lever:  { label: 'Levier',  done: '',                         color: '#e05252' },
   bench:  { label: 'Établi',  done: '',                         color: '#b98b5a' },
+  panel:  { label: 'Panneau', done: '',                         color: '#7fd1ff' },
+  note:   { label: 'Parchemin', done: '',                       color: '#e8d9a8' },
+  rune:   { label: 'Rune',    done: '',                         color: '#b07cf0' },
 };
+
+// Énigmes tirées dans le programme de la tour (la « clé » ne sert qu'au tutoriel).
+export const PUZZLE_TYPES = ['code', 'levers', 'combine', 'simon', 'lamps', 'clock', 'word', 'suite'];
+export const PANEL_TYPES = ['simon', 'lamps', 'clock', 'word', 'suite'];
+export const PUZZLE_NAMES = {
+  keys: 'Objets', code: 'Cadenas', levers: 'Leviers', combine: 'Établi',
+  simon: 'Simon', lamps: 'Lampes', clock: 'Horloge', word: 'Mot', suite: 'Suite',
+};
+
+// Mots à reconstituer avec les runes (sans anagramme courant ; 4 puis 5 lettres).
+export const WORDS = {
+  4: ['CLEF', 'FOUR', 'PUIT', 'CRIS'],
+  5: ['OMBRE', 'ENFER', 'CHAOS', 'TEMPS', 'PIEGE'],
+};
+export const HOUR_NAMES = ['minuit', 'une heure', 'deux heures', 'trois heures', 'quatre heures', 'cinq heures', 'six heures',
+  'sept heures', 'huit heures', 'neuf heures', 'dix heures', 'onze heures', 'midi'];
 export const KEY_ITEMS = ['key', 'gem'];
 export const CONSUMABLE = ['key', 'gem', 'part'];
 

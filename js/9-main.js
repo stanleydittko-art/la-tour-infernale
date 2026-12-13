@@ -12,7 +12,7 @@ import { lootInfo } from './7-fx-scene.js';
 import { UI } from './8-ui.js';
 import { input, bindControls } from './8-ui-controls.js';
 import { bindSaveDialog } from './8-ui-save.js';
-import { Panels, bindPanels, bindSettings } from './8-ui-panels.js';
+import { Panels, bindPanels, bindSettings, bindPractice } from './8-ui-panels.js';
 import { Games, bindGames } from './8-ui-games.js';
 
 let paused = false;
@@ -22,7 +22,21 @@ let saveTimer = 0;
 const $ = (id) => document.getElementById(id);
 const playing = () => UI.current === 'game' && !paused && state.run && state.run.status === 'playing';
 
-function goMenu() { paused = false; UI.setPaused(false); Music.stop(); Panels.hideSequence(); Panels.closeKeypad(); Games.close(); UI.menu(state); }
+// Quitte une partie d'essai : la vraie partie (mise de côté) revient.
+function leavePractice() { if (state.run && state.run.practice) { state.run = state.stash || null; state.stash = null; } }
+
+function startPractice(mode, floor, opts) {
+  const run = GameEngine.newPractice(mode, floor, opts);
+  if (!run) return false;
+  Sfx.unlock();
+  if (!state.run || !state.run.practice) state.stash = state.run;     // on garde la vraie partie
+  state.run = run;
+  enterGame();
+  UI.toast('Salle d\'essai : rien n\'est enregistré', 2000);
+  return true;
+}
+
+function goMenu() { leavePractice(); paused = false; UI.setPaused(false); Music.stop(); Panels.hideSequence(); Panels.closeKeypad(); Games.close(); UI.menu(state); }
 
 function enterGame() {
   paused = false;
@@ -34,6 +48,7 @@ function enterGame() {
 
 function startNew(mode) {
   Sfx.unlock();
+  leavePractice();
   const seed = mode === 'daily' ? dayNumber() : (Date.now() ^ Math.floor(Math.random() * 4294967296)) >>> 0;
   state.run = GameEngine.newRun(seed, mode);
   Storage.save();
@@ -53,6 +68,11 @@ function setPaused(on) {
 
 function finish(won) {
   const run = state.run, b = state.best[run.mode];
+  if (run.practice) {                                              // essai : ni records ni sauvegarde
+    Music.stop(); Panels.closeKeypad(); Games.close();
+    setTimeout(() => UI.end(won, run, won ? GameEngine.stars(run) : 0, false), won ? 600 : 300);
+    return;
+  }
   let starCount = 0, record = false;
   b.lowestFloor = Math.min(b.lowestFloor, run.floor);
   if (won) {
@@ -188,6 +208,7 @@ function init() {
   bindSaveDialog({ onImported: () => { bindSettingsState(); UI.menu(state); } });
   bindPanels({ onSubmitCode });
   bindGames();
+  bindPractice({ onStart: startPractice });
   bindSettings();
 
   $('btn-new').addEventListener('click', () => startNew('normal'));

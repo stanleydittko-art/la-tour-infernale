@@ -179,6 +179,25 @@ export const GameEngine = {
     return L;
   },
 
+  // Salle d'essai : une partie qui démarre à l'étage voulu. On cherche une graine qui donne l'énigme / la règle demandées.
+  // opts : { type, rule } (facultatifs). Renvoie null si la combinaison est impossible.
+  newPractice(mode, floor, opts = {}) {
+    const M = modeOf(mode);
+    if (floor < 1 || floor >= M.floors) return null;
+    const boss = isBossFloor(M, floor);
+    if (boss && opts.rule) return null;
+    for (let seed = 1; seed <= 5000; seed++) {
+      const L = this.buildFloor(seed, floor, mode);
+      if (opts.type && !L.stages.some((s) => s.type === opts.type)) continue;
+      if (opts.rule && L.rule !== opts.rule) continue;
+      const run = this.newRun(seed, mode);
+      run.floor = floor; run.practice = true;
+      this.resetFloor(run); this.enterFloor(run);
+      return run;
+    }
+    return null;
+  },
+
   newRun(seed, mode = CONFIG.DEFAULT_MODE) {
     const m = CONFIG.MODES[mode] ? mode : CONFIG.DEFAULT_MODE, M = CONFIG.MODES[m];
     const run = {

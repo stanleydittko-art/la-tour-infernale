@@ -24,6 +24,7 @@
     <button id="btn-new" class="btn primary">Tour complète · 45 min</button>
     <button id="btn-court" class="btn">Mode court · 15 min</button>
     <button id="btn-daily" class="btn">Défi du jour · même tour pour tous</button>
+    <button id="btn-practice" class="btn">Salle d'essai · tester un étage</button>
     <div class="row">
       <button id="btn-scores" class="btn">Records</button>
       <button id="btn-save-io" class="btn">Sauvegarde</button>
@@ -102,6 +103,19 @@
       <p id="panel-msg" class="small"></p>
       <button id="btn-panel-ok" class="btn primary">Valider</button>
       <button id="btn-panel-close" class="btn">Fermer</button>
+    </div>
+  </div>
+
+  <div id="dialog-practice" class="dialog" hidden>
+    <div class="dialog-box">
+      <h2>Salle d'essai</h2>
+      <p class="small">Teste un étage directement. Rien n'est enregistré (ni records, ni ta partie en cours).</p>
+      <label class="field">Étage <select id="practice-floor"></select></label>
+      <label class="field">Énigme <select id="practice-type"></select></label>
+      <label class="field">Règle spéciale <select id="practice-rule"></select></label>
+      <p id="practice-msg" class="small"></p>
+      <button id="btn-practice-go" class="btn primary">Jouer cet étage</button>
+      <button id="btn-practice-close" class="btn">Fermer</button>
     </div>
   </div>
 

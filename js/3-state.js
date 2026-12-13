@@ -102,12 +102,15 @@ function migrate(raw) {
 
 const storage = () => { try { return globalThis.localStorage || null; } catch { return null; } };
 
+// Une partie d'essai n'est jamais sauvegardée : on garde la vraie partie (state.stash) à sa place.
+const persistable = () => (state.run && state.run.practice ? { ...state, run: state.stash || null, stash: undefined } : { ...state, stash: undefined });
+
 export const Storage = {
   migrate,
   save() {
     const ls = storage();
     if (!ls) return false;
-    try { ls.setItem(CONFIG.SAVE_KEY, JSON.stringify(state)); return true; } catch { return false; }
+    try { ls.setItem(CONFIG.SAVE_KEY, JSON.stringify(persistable())); return true; } catch { return false; }
   },
   load() {
     const ls = storage();
@@ -120,7 +123,7 @@ export const Storage = {
     } catch { return false; }
   },
   exportCode() {
-    return btoa(unescape(encodeURIComponent(JSON.stringify(state))));
+    return btoa(unescape(encodeURIComponent(JSON.stringify(persistable()))));
   },
   importCode(code) {
     try {

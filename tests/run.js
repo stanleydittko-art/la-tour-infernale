@@ -474,6 +474,20 @@ await test('objets spéciaux et règles d\'étage : gel, bottes, glace, lune, mi
   assert(v1 < r4.vx && r4.vx <= CONFIG.PLAYER_SPEED * 1.3 + 0.1, 'glace : accélération progressive');
 });
 
+await test('salle d\'essai : étage, énigme et règle choisis, jamais sauvegardée', () => {
+  const run = GameEngine.newPractice('normal', 12, { type: 'lamps' });
+  assert(run && run.practice && run.floor === 12 && GameEngine.layoutOf(run).stages.some((s) => s.type === 'lamps'), 'énigme demandée absente');
+  const r2 = GameEngine.newPractice('normal', 15, { rule: 'ice' });
+  assert(r2 && GameEngine.layoutOf(r2).rule === 'ice', 'règle demandée absente');
+  assert(GameEngine.newPractice('normal', 20, { rule: 'ice' }) === null, 'règle sur gardien refusée');
+  assert(GameEngine.newPractice('normal', 30) === null && GameEngine.newPractice('normal', 0) === null, 'étages invalides refusés');
+  const mem = {}; globalThis.localStorage = { setItem: (k, v) => { mem[k] = v; }, getItem: (k) => mem[k] ?? null };
+  state.run = run; state.stash = null;
+  Storage.save(); const saved = JSON.parse(globalThis.localStorage.getItem(CONFIG.SAVE_KEY));
+  assert(saved.run === null || !saved.run.practice, 'un essai a été sauvegardé');
+  state.run = null; delete globalThis.localStorage;
+});
+
 await test('dangers et bonus : flammes pénalisent, sablier ajoute du temps', () => {
   let found = null;
   for (let seed = 1; seed < 200 && !found; seed++) {

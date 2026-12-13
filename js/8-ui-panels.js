@@ -1,6 +1,6 @@
 // 8-ui-panels.js — panneaux : tableau de séquence, cadenas à code, records, tutoriel, réglages.
 import { CONFIG } from './1-config.js';
-import { LEVER_COLORS } from './2-data.js';
+import { LEVER_COLORS, PUZZLE_TYPES, PUZZLE_NAMES, themeFor } from './2-data.js';
 import { formatTime, stars, Sfx, Music, Haptic } from './4-utils.js';
 import { state, Storage } from './3-state.js';
 
@@ -60,6 +60,26 @@ export const Panels = {
 
 function renderWheels() {
   document.querySelectorAll('#keypad-wheels b').forEach((b, i) => { b.textContent = String(digits[i]); });
+}
+
+// Salle d'essai : choisir étage / énigme / règle puis lancer. onStart(mode, floor, {type, rule}) renvoie false si impossible.
+export function bindPractice({ onStart }) {
+  const mode = 'normal', M = CONFIG.MODES[mode];
+  const fill = (id, opts) => { const s = $(id); s.textContent = ''; for (const [v, t] of opts) { const o = document.createElement('option'); o.value = v; o.textContent = t; s.appendChild(o); } };
+  const floors = [];
+  for (let f = M.floors - M.tutorial; f >= 1; f--) {
+    floors.push([f, `Étage ${f} · ${themeFor(f, M.floors).name}${f % M.bossEvery === 0 ? ' · gardien' : ''}`]);
+  }
+  fill('practice-floor', floors);
+  fill('practice-type', [['', 'Au hasard'], ...PUZZLE_TYPES.map((t) => [t, PUZZLE_NAMES[t] || t])]);
+  fill('practice-rule', [['', 'Au hasard'], ['ice', 'Glace'], ['moon', 'Gravité faible'], ['mirror', 'Miroir']]);
+  $('btn-practice').addEventListener('click', () => { $('practice-msg').textContent = ''; $('dialog-practice').hidden = false; });
+  $('btn-practice-close').addEventListener('click', () => { $('dialog-practice').hidden = true; });
+  $('btn-practice-go').addEventListener('click', () => {
+    const ok = onStart(mode, Number($('practice-floor').value), { type: $('practice-type').value || null, rule: $('practice-rule').value || null });
+    if (ok) $('dialog-practice').hidden = true;
+    else $('practice-msg').textContent = 'Combinaison impossible (pas de règle sur un gardien, ni cette énigme à cet étage).';
+  });
 }
 
 export function bindPanels({ onSubmitCode }) {

@@ -74,6 +74,20 @@ export const GameEngine = {
         hazards.push({ x: x0 + i * slot + rnd() * slot, w: CONFIG.HAZARD_WIDTH, period, on: CONFIG.HAZARD_ON_SEC, phase: rnd() * period });
       }
     }
+    if (!boss && ti >= CONFIG.SPIKE_FROM_THEME) {                  // pointes sur une plateforme intermédiaire
+      const items = stages.flatMap((s) => s.items || []);
+      const cands = platforms.filter((p) => p.y > 0 && p.y < CONFIG.TIERS * CONFIG.PLATFORM_STEP);
+      const p = cands[Math.floor(rnd() * cands.length)], x = p.x0 + 8 + rnd() * (p.x1 - p.x0 - 16), period = 2.6 + rnd() * 1.2;
+      if (!items.some((it) => it.y === p.y && Math.abs(it.x - x) < 9)) hazards.push({ x, y: p.y, w: 8, period, on: 1.0, phase: rnd() * period, spike: true });
+    }
+    const enemies = [];
+    if (ti >= CONFIG.ENEMY_FROM_THEME && (boss || floor <= M.floors - M.tutorial)) {   // jamais pendant le tutoriel
+      const n = boss ? 1 : ti > CONFIG.ENEMY_FROM_THEME + 1 ? 2 : 1;
+      for (let i = 0; i < n; i++) {
+        const p = platforms[Math.floor(rnd() * platforms.length)];
+        enemies.push({ y: p.y + CONFIG.ENEMY_FLY, x0: p.x0 + 4, x1: p.x1 - 4, speed: 0.7 + rnd() * 0.5, phase: rnd() * 6.28 });
+      }
+    }
     const dark = ti >= CONFIG.DARK_FROM_THEME && rnd() < CONFIG.DARK_CHANCE;
     let bonus = null;
     if (rnd() < CONFIG.BONUS_CHANCE) {                            // sablier caché sur une plateforme au hasard
@@ -82,7 +96,7 @@ export const GameEngine = {
       bonus = { x: b > a ? a + rnd() * (b - a) : (p.x0 + p.x1) / 2, y: p.y };
     }
     const value = {
-      floor, mode, boss, dark, stages, hazards, bonus, platforms,
+      floor, mode, boss, dark, stages, hazards, enemies, bonus, platforms,
       stairsX: stairsRight ? CONFIG.STAIRS_RIGHT_X : CONFIG.STAIRS_LEFT_X,
       entryX: stairsRight ? CONFIG.STAIRS_LEFT_X : CONFIG.STAIRS_RIGHT_X,
       entryY: CONFIG.TIERS * CONFIG.PLATFORM_STEP,
@@ -141,6 +155,11 @@ export const GameEngine = {
     return h.period - p <= CONFIG.HAZARD_WARN_SEC ? 1 : 0;
   },
 
+  // Position d'une chauve-souris à l'instant t (va-et-vient sinusoïdal, léger ondulement vertical).
+  enemyPos(e, t) {
+    return { x: e.x0 + (e.x1 - e.x0) * (0.5 + 0.5 * Math.sin(t * e.speed + e.phase)), y: e.y + 2 * Math.sin(t * 3 + e.phase) };
+  },
+
   resetFloor(run) {
     run.stage = 0; run.taken = []; run.prog = 0;
     run.revealed = Array(CONFIG.REVEAL_SLOTS).fill(false);
@@ -150,7 +169,7 @@ export const GameEngine = {
   // Place le joueur à l'entrée de l'étage courant, tout en haut.
   enterFloor(run) {
     const L = this.layoutOf(run);
-    run.x = L.entryX; run.y = L.entryY; run.vy = 0; run.grounded = false;
+    run.x = L.entryX; run.y = L.entryY; run.vy = 0; run.grounded = false; run.inv = 1.2;
     return L;
   },
 
@@ -211,8 +230,22 @@ export const GameEngine = {
     if (run.hintT > 0) run.hintT = Math.max(0, run.hintT - dt);
     if (run.inv > 0) run.inv = Math.max(0, run.inv - dt);
 
-    if (run.inv <= 0 && run.y <= CONFIG.HAZARD_HEIGHT) {          // flammes (on peut sauter par-dessus)
+    if (run.inv <= 0) {                                            // chauves-souris
+      for (const e of layout.enemies) {
+        const p = this.enemyPos(e, run.elapsed);
+        if (Math.abs(p.x - run.x) <= CONFIG.ENEMY_HIT_X && Math.abs(p.y - (run.y + 5)) <= CONFIG.ENEMY_HIT_Y) {
+          run.timeLeft -= CONFIG.ENEMY_PENALTY_SEC;
+          run.inv = CONFIG.HAZARD_INV_SEC;
+          run.x = clamp(run.x + (run.x >= p.x ? 1 : -1) * CONFIG.HAZARD_KNOCKBACK * 0.8, 0, CONFIG.FLOOR_WIDTH);
+          this.emit('enemy', { x: run.x, y: run.y });
+          break;
+        }
+      }
+    }
+    if (run.inv <= 0) {                                            // flammes et pointes (on peut sauter par-dessus)
       for (const h of layout.hazards) {
+        const rel = run.y - (h.y || 0);
+        if (rel < -1 || rel > CONFIG.HAZARD_HEIGHT) continue;
         if (this.hazardState(h, run.elapsed) === 2 && Math.abs(h.x - run.x) <= h.w / 2 + 1.5) {
           run.timeLeft -= CONFIG.HAZARD_PENALTY_SEC;
           run.inv = CONFIG.HAZARD_INV_SEC;

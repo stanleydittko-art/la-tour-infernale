@@ -79,6 +79,12 @@ export const CONFIG = {
   HAZARD_PENALTY_SEC: 10,
   HAZARD_INV_SEC: 1.5,
   HAZARD_KNOCKBACK: 10,
+  SPIKE_FROM_THEME: 3,         // pointes qui sortent d'une plateforme (rythme prévisible)
+  ENEMY_FROM_THEME: 2,         // chauves-souris qui patrouillent
+  ENEMY_PENALTY_SEC: 6,
+  ENEMY_HIT_X: 4,
+  ENEMY_HIT_Y: 6,
+  ENEMY_FLY: 8,                // hauteur de vol au-dessus de sa plateforme (il faut sauter par-dessus ou attendre)
 
   // Étages sombres
   DARK_FROM_THEME: 3,

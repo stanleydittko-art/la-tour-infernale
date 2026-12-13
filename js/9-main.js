@@ -113,6 +113,10 @@ GameEngine.on('wrongcode', () => {
 });
 GameEngine.on('locked', () => { Sfx.play('locked'); UI.toast('Escalier verrouillé : termine l\'énigme.'); });
 GameEngine.on('nothing', () => UI.toast('Rien ici…', 700));
+GameEngine.on('enemy', ({ x, y }) => {
+  Fx.shakeScreen(0.25); Fx.flashScreen('#7a3dff'); Fx.text(x, `−${CONFIG.ENEMY_PENALTY_SEC} s`, '#b58cff', y);
+  Sfx.play('hazard'); Haptic.vibrate(100); UI.toast('Chauve-souris !', 900);
+});
 GameEngine.on('hazard', ({ x, y }) => {
   Fx.shakeScreen(); Fx.flashScreen('#ff3d1f'); Fx.text(x, `−${CONFIG.HAZARD_PENALTY_SEC} s`, '#ff8a3d', y);
   Sfx.play('hazard'); Haptic.vibrate(120); UI.toast('Brûlé !', 900);

@@ -171,7 +171,7 @@ await test('difficulté : début tutoriel, puis tous les types d\'énigmes, dang
       const L = GameEngine.buildFloor(seed, floor, 'normal'), k = M.floors - floor, ti = themeIndex(floor, M.floors);
       if (k < M.tutorial) assert(L.stages.every((s) => s.type === 'keys'), 'tutoriel : seulement des clés');
       if (!L.boss) seen.add(L.stages[0].type);
-      if (ti < CONFIG.HAZARD_FROM_THEME) hazardsEarly += L.hazards.length; else hazardsLate += L.hazards.length;
+      if (ti < CONFIG.HAZARD_FROM_THEME) hazardsEarly += L.hazards.filter((h) => !h.spike).length; else hazardsLate += L.hazards.length;
       if (ti < CONFIG.DARK_FROM_THEME) darkEarly += L.dark ? 1 : 0; else darkLate += L.dark ? 1 : 0;
       if (L.bonus) bonus++;
     }
@@ -434,16 +434,34 @@ await test('escalier verrouillé, objet unique ramassé une seule fois', () => {
   assert(GameEngine.interact(run) === 'step' && (run.taken.length === 1 || run.stage === 1), 'ramassage');
 });
 
+await test('ennemis et pointes : chauve-souris pénalise, pointes sur plateforme, jamais au tutoriel', () => {
+  const M = CONFIG.MODES.normal; let bats = 0, spikes = 0, found = null;
+  for (let seed = 1; seed <= 30; seed++) for (let floor = M.floors; floor > 0; floor--) {
+    const L = GameEngine.buildFloor(seed, floor, 'normal'), k = M.floors - floor;
+    if (k < M.tutorial) assert(!L.enemies.length && !L.hazards.length, 'danger pendant le tutoriel');
+    bats += L.enemies.length; spikes += L.hazards.filter((h) => h.spike).length;
+    for (const h of L.hazards) if (h.spike) assert(L.platforms.some((p) => p.y === h.y && h.x > p.x0 && h.x < p.x1), 'pointes dans le vide');
+    if (!found && L.enemies.length) found = { seed, floor, L };
+  }
+  assert(bats > 0 && spikes > 0 && found, 'ni chauves-souris ni pointes');
+  const run = runAt(found), e = found.L.enemies[0];
+  run.timeLeft = 1000; run.inv = 0; run.elapsed = 1;
+  const p = GameEngine.enemyPos(e, run.elapsed); run.x = p.x; run.y = p.y - 5; run.grounded = true;
+  let hit = false; GameEngine.on('enemy', () => { hit = true; });
+  const before = run.timeLeft; GameEngine.update(run, 0.001, {});
+  assert(hit && run.timeLeft < before - CONFIG.ENEMY_PENALTY_SEC + 1 && run.inv > 0, 'chauve-souris sans effet');
+});
+
 await test('dangers et bonus : flammes pénalisent, sablier ajoute du temps', () => {
   let found = null;
   for (let seed = 1; seed < 200 && !found; seed++) {
     for (let floor = 1; floor < 15; floor++) {
       const L = GameEngine.buildFloor(seed, floor, 'normal');
-      if (L.hazards.length && L.bonus) { found = { seed, floor, L }; break; }
+      if (L.hazards.some((h) => !h.spike) && L.bonus) { found = { seed, floor, L }; break; }
     }
   }
   assert(found, 'aucun étage avec danger + bonus');
-  const run = runAt(found), h = found.L.hazards[0];
+  const run = runAt(found), h = found.L.hazards.find((q) => !q.spike);
   run.elapsed = 0.01; run.timeLeft = 1000;
   // se placer dans une flamme active
   while (GameEngine.hazardState(h, run.elapsed) !== 2) run.elapsed += 0.05;

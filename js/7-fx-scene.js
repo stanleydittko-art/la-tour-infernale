@@ -189,9 +189,27 @@ export function drawItems(c, L, run, t) {
   if (st) st.items.forEach((it, i) => drawItem(c, it, i, run, st, t));
 }
 
+function drawSpikes(c, h, s, x, y, t) {
+  const hw = (h.w / 2) * UX, up = s === 2 ? 14 : s === 1 ? 5 + 2 * Math.sin(t * 40) : 2;
+  c.fillStyle = s === 1 ? '#ffd24a' : '#cfd3e0';
+  for (let i = -2; i <= 2; i++) { const sx = x + (i * hw) / 2.5; c.beginPath(); c.moveTo(sx - 3, y); c.lineTo(sx, y - up); c.lineTo(sx + 3, y); c.closePath(); c.fill(); }
+}
+
+export function drawEnemies(c, L, run, t) {
+  for (const e of L.enemies) {
+    const p = GameEngine.enemyPos(e, run.elapsed), x = p.x * UX, y = yScreen(p.y), f = Math.sin(t * 18) * 5, d = Math.cos(run.elapsed * e.speed + e.phase) >= 0 ? 1 : -1;
+    c.fillStyle = '#2a1f3a';
+    c.beginPath(); c.moveTo(x, y); c.quadraticCurveTo(x - 8, y - 8 - f, x - 14, y - 2 + f); c.quadraticCurveTo(x - 8, y + 1, x, y + 3); c.fill();
+    c.beginPath(); c.moveTo(x, y); c.quadraticCurveTo(x + 8, y - 8 - f, x + 14, y - 2 + f); c.quadraticCurveTo(x + 8, y + 1, x, y + 3); c.fill();
+    c.fillStyle = '#3a2c50'; c.beginPath(); c.ellipse(x, y + 1, 4, 5, 0, 0, 6.3); c.fill();
+    c.fillStyle = '#ff5a5a'; c.fillRect(x - 2 + d, y - 1, 1.5, 1.5); c.fillRect(x + 1 + d, y - 1, 1.5, 1.5);
+  }
+}
+
 export function drawHazards(c, L, run, t) {
   for (const h of L.hazards) {
     const s = GameEngine.hazardState(h, run.elapsed), x = h.x * UX;
+    if (h.spike) { drawSpikes(c, h, s, x, yScreen(h.y), t); continue; }
     c.fillStyle = '#ff6a1f'; c.globalAlpha = s === 0 ? 0.35 : 1;
     if (s === 0) c.fillRect(x - 8, GY - 3, 16, 3);
     else if (s === 1) { c.globalAlpha = 0.5 + 0.5 * Math.sin(t * 40); c.fillStyle = '#ffd24a'; c.fillRect(x - 8, GY - 8, 16, 8); }

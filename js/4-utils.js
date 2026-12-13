@@ -42,6 +42,7 @@ export const stars = (n) => '★'.repeat(n) + '☆'.repeat(3 - n);
 const SOUNDS = {
   step:      [[660, 0, .08], [880, .08, .12]],
   jump:      [[330, 0, .05, 'triangle'], [520, .05, .07, 'triangle']],
+  jump2:     [[520, 0, .05, 'triangle'], [780, .05, .08, 'triangle']],
   clue:      [[740, 0, .08], [988, .08, .1]],
   lever:     [[300, 0, .08, 'triangle'], [450, .08, .1, 'triangle']],
   craft:     [[440, 0, .1], [554, .1, .1], [659, .2, .2]],

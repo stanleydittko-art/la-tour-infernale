@@ -210,18 +210,28 @@ await test('physique : saut, gravité, atterrissage par le dessus, plateformes �
   // 2. hauteur du saut
   run = runAt(f); run.x = 50; run.y = 0; run.vy = 0; run.grounded = false; settle(run);
   assert(run.y === 0 && run.grounded, 'posé au sol');
-  let top = 0; GameEngine.update(run, 1 / 60, { jump: true });
-  for (let i = 0; i < 120; i++) { GameEngine.update(run, 1 / 60, {}); top = Math.max(top, run.y); }
+  let top = 0;
+  for (let i = 0; i < 120; i++) { GameEngine.update(run, 1 / 60, { jump: i < 60 }); top = Math.max(top, run.y); }
   const apex = CONFIG.JUMP_V ** 2 / (2 * CONFIG.GRAVITY);
   assert(Math.abs(top - apex) < 2 && apex > CONFIG.PLATFORM_STEP && apex < 2 * CONFIG.PLATFORM_STEP, `hauteur du saut ${top.toFixed(1)} (attendu ≈ ${apex.toFixed(1)})`);
   // 3. saut depuis le sol sous le niveau 1 : on traverse la plateforme par en dessous et on se pose dessus
   run = runAt(f); run.x = (P[1].x0 + P[1].x1) / 2; run.y = 0; run.vy = 0; run.grounded = true;
-  GameEngine.update(run, 1 / 60, { jump: true }); for (let i = 0; i < 120; i++) GameEngine.update(run, 1 / 60, {});
+  for (let i = 0; i < 120; i++) GameEngine.update(run, 1 / 60, { jump: i < 60 });
   assert(run.grounded && run.y === P[1].y, `atterrissage sur le niveau 1 (y=${run.y})`);
   // 4. le niveau 2 est hors de portée d'un saut depuis le sol
   run = runAt(f); run.x = (P[2].x0 + P[2].x1) / 2; run.y = 0; run.grounded = true;
-  GameEngine.update(run, 1 / 60, { jump: true }); for (let i = 0; i < 120; i++) GameEngine.update(run, 1 / 60, {});
+  for (let i = 0; i < 120; i++) GameEngine.update(run, 1 / 60, { jump: i < 60 });          // bouton maintenu = un seul saut
   assert(run.y <= P[1].y, 'saut trop haut');
+  // 4b. double saut : un appui en l'air, un seul ; saut coupé si on relâche tôt ; élan
+  run = runAt(f); run.x = (P[2].x0 + P[2].x1) / 2; run.y = 0; run.grounded = true; let top2 = 0;
+  for (let i = 0; i < 200; i++) { GameEngine.update(run, 1 / 60, { jump: i < 40 || (i >= 44 && i < 70) }); top2 = Math.max(top2, run.y); }
+  assert(top2 > apex + 8, `double saut ${top2.toFixed(1)}`);
+  run = runAt(f); run.x = 50; run.y = 0; run.grounded = true; let topC = 0;
+  for (let i = 0; i < 90; i++) { GameEngine.update(run, 1 / 60, { jump: i < 2 }); topC = Math.max(topC, run.y); }
+  assert(topC < apex * 0.6, `saut court ${topC.toFixed(1)}`);
+  run = runAt(f); run.x = 20; run.y = 0; run.grounded = true;
+  for (let i = 0; i < 120; i++) GameEngine.update(run, 1 / 60, { right: true });
+  assert(run.sp === CONFIG.ELAN_MULT, 'élan');
   // 5. marcher dans le vide fait tomber sur la plateforme du dessous
   run = runAt(f); settle(run);
   const dir = L.entryX < 50 ? 1 : -1;
@@ -262,7 +272,7 @@ const THINK = { keys: 2, code: 25, levers: 15, combine: 6, simon: 18, lamps: 35,
 const ANSWER = { simon: (st) => st.seq, lamps: (st) => st.presses, clock: (st) => st.answer, word: (st) => st.word, suite: (st) => st.answer };
 function bot(seed, mode) {
   const run = GameEngine.newRun(seed, mode), dt = CONFIG.PHYSICS_STEP;
-  let guard = 0, think = 0, input = { left: false, right: false, jump: false };
+  let guard = 0, think = 0, jumpHold = 0, input = { left: false, right: false, jump: false };
   const toward = (x) => { input.left = x < run.x; input.right = x > run.x; };
   const path = (edges, from, to) => {                              // plus court chemin de plateformes (largeur d'abord)
     const prev = new Map([[from, null]]), queue = [from];
@@ -282,11 +292,11 @@ function bot(seed, mode) {
         const e = path(GameEngine.navEdges(L), ci, ti);
         if (e.kind === 'drop') { input.left = e.dir < 0; input.right = e.dir > 0; }
         else if (Math.abs(run.x - e.x) > 1) toward(e.x);
-        else { input.jump = true; input.left = e.dir < 0; input.right = e.dir > 0; }
+        else { jumpHold = 45; input.left = e.dir < 0; input.right = e.dir > 0; }
       }
     }
+    input.jump = jumpHold-- > 0;
     GameEngine.update(run, dt, input);
-    input.jump = false;
     if (act && run.status === 'playing') {
       const st = GameEngine.layoutOf(run).stages[run.stage], stage0 = run.stage, floor0 = run.floor;
       const r = GameEngine.interact(run);

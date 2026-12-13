@@ -37,6 +37,10 @@ export const CONFIG = {
   JUMP_UP_MAX: 31,             // plus grande marche franchissable en sautant (pour le programme de test / graphe)
   JUMP_GAP_X: 8,               // plus grand vide horizontal franchissable en sautant
   PHYSICS_STEP: 1 / 60,
+  DOUBLE_JUMP_V: 110,          // second saut en l'air (un seul par saut)
+  JUMP_CUT: 0.5,               // relâcher le bouton en montée coupe le saut
+  ELAN_AFTER: 0.5,             // secondes de marche continue avant de prendre de l'élan
+  ELAN_MULT: 1.3,              // vitesse avec élan
 
   // Énigmes
   EXTRA_KEY_CHANCE: [0.5, 0.2],

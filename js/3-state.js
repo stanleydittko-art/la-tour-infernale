@@ -38,6 +38,8 @@ export function normalizeRun(r) {
     y: num(r.y, CONFIG.TIERS * CONFIG.PLATFORM_STEP, 0, CONFIG.WORLD_H),
     vy: 0,
     grounded: false,
+    jumps: 0,
+    jumpHeld: false,
     dir: r.dir === -1 ? -1 : 1,
     timeLeft: num(r.timeLeft, M.time, 0, M.time),
     elapsed: num(r.elapsed, 0, 0, 1e7),

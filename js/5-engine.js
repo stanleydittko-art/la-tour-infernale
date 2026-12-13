@@ -167,10 +167,13 @@ export const GameEngine = {
   },
 
   // Un pas de physique : déplacement horizontal, saut, gravité, atterrissage sur les plateformes (par le dessus).
-  physics(run, L, h, dir, jump) {
-    if (dir) run.x = clamp(run.x + dir * CONFIG.PLAYER_SPEED * h, 0, CONFIG.FLOOR_WIDTH);
-    if (run.grounded && jump) { run.vy = CONFIG.JUMP_V; run.grounded = false; this.emit('jump', {}); }
-    const prev = run.y;
+  // press : appui frais sur Saut (une seule fois par appui) ; held : bouton maintenu.
+  physics(run, L, h, dir, press, held) {
+    if (dir) run.x = clamp(run.x + dir * CONFIG.PLAYER_SPEED * (run.sp || 1) * h, 0, CONFIG.FLOOR_WIDTH);
+    if (press && run.grounded) { run.vy = CONFIG.JUMP_V; run.grounded = false; run.jumps = 1; run.cut = false; this.emit('jump', { x: run.x, y: run.y }); }
+    else if (press && !run.grounded && !(run.jumps >= 2)) { run.vy = CONFIG.DOUBLE_JUMP_V; run.jumps = 2; run.cut = false; this.emit('jump', { x: run.x, y: run.y, air: true }); }
+    if (!held && run.vy > 0 && !run.cut) { run.vy *= CONFIG.JUMP_CUT; run.cut = true; }   // saut variable
+    const prev = run.y, vBefore = run.vy;
     run.vy -= CONFIG.GRAVITY * h;
     const ny = prev + run.vy * h;
     let land = null;
@@ -179,7 +182,10 @@ export const GameEngine = {
         if (run.x >= p.x0 - 0.5 && run.x <= p.x1 + 0.5 && p.y <= prev + 1e-6 && p.y >= ny - 1e-9 && (land === null || p.y > land)) land = p.y;
       }
     }
-    if (land !== null) { run.y = land; run.vy = 0; run.grounded = true; }
+    if (land !== null) {
+      if (!run.grounded && vBefore < -60) this.emit('land', { x: run.x, y: land, v: -vBefore });
+      run.y = land; run.vy = 0; run.grounded = true; run.jumps = 0;
+    }
     else { run.y = Math.min(CONFIG.WORLD_H, ny); run.grounded = false; }
   },
 
@@ -190,10 +196,15 @@ export const GameEngine = {
     const dir = (input.right ? 1 : 0) - (input.left ? 1 : 0);
     run.moving = dir !== 0;
     if (dir) { run.dir = dir; run.walk += dt; }
+    run.stride = dir ? (run.stride || 0) + dt : 0;                 // élan après une marche continue
+    run.sp = run.stride > CONFIG.ELAN_AFTER ? CONFIG.ELAN_MULT : 1;
+    let press = !!input.jump && !run.jumpHeld;
+    run.jumpHeld = !!input.jump;
     for (let left = dt; left > 1e-9;) {
       const h = Math.min(left, CONFIG.PHYSICS_STEP);
       left -= h;
-      this.physics(run, layout, h, dir, !!input.jump);
+      this.physics(run, layout, h, dir, press, !!input.jump);
+      press = false;
     }
     run.elapsed += dt;
     run.timeLeft -= dt;

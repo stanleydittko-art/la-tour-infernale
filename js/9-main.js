@@ -73,7 +73,11 @@ function finish(won) {
 }
 
 // --- Événements du moteur → effets, sons, vibrations, messages ---
-GameEngine.on('jump', () => Sfx.play('jump'));
+GameEngine.on('jump', ({ x, y, air }) => {
+  Sfx.play(air ? 'jump2' : 'jump');
+  if (air) Fx.burst(x, '#c9c2dd', 6, y - 2); else Fx.dust(x, y, 4);
+});
+GameEngine.on('land', ({ x, y, v }) => { Fx.dust(x, y, 6); Fx.land(v); });
 GameEngine.on('step', ({ kind, x, y, left }) => {
   Fx.burst(x, ITEM_KINDS[kind].color, 14, y); Fx.text(x, ITEM_KINDS[kind].label, ITEM_KINDS[kind].color, y);
   Sfx.play('step'); Haptic.vibrate(20);

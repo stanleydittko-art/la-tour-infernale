@@ -42,6 +42,14 @@ export const Fx = {
     }
   },
   text(x, str, color = '#fff', y = 0) { this.texts.push({ x: x * UX, y: yScreen(y) - 56, str, color, life: 1.4 }); },
+  // Poussière au sol (atterrissage, élan, saut).
+  dust(x, y, n = 6, spread = 40) {
+    for (let i = 0; i < n; i++) {
+      const s = i % 2 ? 1 : -1;
+      this.particles.push({ x: x * UX + s * 3, y: yScreen(y) - 1, vx: s * (8 + Math.random() * spread), vy: -(4 + Math.random() * 14), life: 0.4, color: '#b9b2c9' });
+    }
+  },
+  land(v) { this.squash = Math.min(0.3, v / 600); },
   flashScreen(color = '#fff') { this.flash = 0.6; this.flashColor = color; },
   shakeScreen(sec = 0.35) { this.shake = sec; },
 
@@ -59,6 +67,7 @@ export const Fx = {
     drawItems(c, L, run, this.t);
     drawHazards(c, L, run, this.t);
     drawBonus(c, L, run, this.t);
+    if (run.sp > 1 && run.grounded && run.moving && (this.dustT = (this.dustT || 0) - dt) <= 0) { this.dustT = 0.07; this.dust(run.x - run.dir * 2, run.y, 1, 10); }
     this.drawPlayer(c, run);
     if (L.dark) this.drawDark(c, run);
     if (L.boss) this.drawBoss(c);
@@ -71,6 +80,8 @@ export const Fx = {
     if (run.inv > 0 && Math.floor(this.t * 20) % 2) return;                         // clignote si touché
     const x = run.x * UX, d = run.dir, w = run.moving ? Math.sin(run.walk * 12) : 0;
     const air = !run.grounded, bob = run.moving && !air ? Math.abs(w) * 1.5 : Math.sin(this.t * 2.5) * 0.6, y = yScreen(run.y) - bob;
+    const sq = this.squash > 0 ? (this.squash = Math.max(0, this.squash - 0.02)) : 0;   // écrasement à l'atterrissage
+    c.save(); c.translate(x, y); c.scale(1 + sq, 1 - sq); c.translate(-x, -y);
     c.fillStyle = '#2b2236';                                                         // jambes
     if (air) { c.fillRect(x - 6, y - 8, 4, 6); c.fillRect(x + 2, y - 8, 4, 6); }       // jambes repliées en l'air
     else { c.fillRect(x - 5 + w * 4, y - 8, 4, 8); c.fillRect(x + 1 - w * 4, y - 8, 4, 8); }
@@ -80,6 +91,7 @@ export const Fx = {
     c.fillStyle = '#3b86b8'; c.fillRect(x + d * 4 - 2 - w * 3 * d, y - 19, 4, 8);    // bras
     c.fillStyle = '#f2d1b0'; c.beginPath(); c.arc(x, y - 28, 6, 0, Math.PI * 2); c.fill(); // tête
     if (Math.floor(this.t * 1.7) % 7 !== 0) { c.fillStyle = '#14101c'; c.fillRect(x + d * 2.5 - 1, y - 30, 2, 3); }
+    c.restore();
   },
 
   // Étage sombre : seule une zone autour du personnage est éclairée.

@@ -1,7 +1,7 @@
 // 1-config.js — constantes et équilibrage. Aucun nombre magique ailleurs.
 export const CONFIG = {
   MODE: 'DEV',                 // 'DEV' (récompenses directes) | 'COMMERCIAL' (via EffortBridge)
-  VERSION: '0.4.1',            // numéro affiché dans le menu
+  VERSION: '0.5.0',            // numéro affiché dans le menu
   SAVE_VERSION: 4,
   SAVE_KEY: 'tour-infernale-save',
 
@@ -67,6 +67,14 @@ export const CONFIG = {
   BONUS_CHANCE: 0.3,
   BONUS_TIME_SEC: 20,
   BONUS_X: [12, 88],
+  LOOT_CHANCE: 0.3,            // objet spécial sur une plateforme (bottes, gel du temps, lampe)
+  LOOT_SEC: { boots: 45, freeze: 12, lamp: 60 },
+  BOOTS_MULT: 1.25,
+  LAMP_MULT: 1.8,              // rayon de lumière avec la lampe
+  RULE_CHANCE: 0.22,           // étage à règle spéciale : glace, lune ou miroir
+  RULES: ['ice', 'moon', 'mirror'],
+  ICE_GRIP: 2.5,               // adhérence sur la glace (plus petit = plus glissant)
+  MOON_GRAVITY: 0.6,
 
   // Dangers (flammes) à partir de cette ambiance (index dans THEMES)
   HAZARD_FROM_THEME: 4,

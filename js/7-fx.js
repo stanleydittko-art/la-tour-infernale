@@ -2,7 +2,7 @@
 import { CONFIG } from './1-config.js';
 import { themeFor } from './2-data.js';
 import { GameEngine, modeOf } from './5-engine.js';
-import { UX, UY, yScreen, setStageHeight, drawRoom, drawPlatforms, drawStairs, drawItems, drawHazards, drawEnemies, drawBonus } from './7-fx-scene.js';
+import { UX, UY, yScreen, setStageHeight, drawRoom, drawPlatforms, drawStairs, drawItems, drawHazards, drawEnemies, drawBonus, drawLoot } from './7-fx-scene.js';
 
 const W = CONFIG.STAGE_W;
 let GY = CONFIG.GROUND_Y, H = CONFIG.STAGE_H;
@@ -67,10 +67,12 @@ export const Fx = {
     drawItems(c, L, run, this.t);
     drawHazards(c, L, run, this.t);
     drawBonus(c, L, run, this.t);
+    drawLoot(c, L, run, this.t);
     drawEnemies(c, L, run, this.t);
     if (run.sp > 1 && run.grounded && run.moving && (this.dustT = (this.dustT || 0) - dt) <= 0) { this.dustT = 0.07; this.dust(run.x - run.dir * 2, run.y, 1, 10); }
     this.drawPlayer(c, run);
     if (L.dark) this.drawDark(c, run);
+    if (L.rule) this.drawRule(c, L.rule);
     if (L.boss) this.drawBoss(c);
     if (run.hintT > 0 && run.status === 'playing') { const t = GameEngine.nextTarget(run); this.drawHint(c, t.x, t.y); }
     this.drawParticles(c, dt);
@@ -97,10 +99,19 @@ export const Fx = {
 
   // Étage sombre : seule une zone autour du personnage est éclairée.
   drawDark(c, run) {
-    const x = run.x * UX, y = yScreen(run.y) - 20, r = CONFIG.LIGHT_RADIUS * (1 + 0.03 * Math.sin(this.t * 6));
+    const x = run.x * UX, y = yScreen(run.y) - 20, r = CONFIG.LIGHT_RADIUS * (run.fx.lamp > 0 ? CONFIG.LAMP_MULT : 1) * (1 + 0.03 * Math.sin(this.t * 6));
     const g = c.createRadialGradient(x, y, r * 0.3, x, y, r);
     g.addColorStop(0, 'rgba(0,0,0,0)'); g.addColorStop(1, 'rgba(0,0,0,0.93)');
     c.fillStyle = g; c.fillRect(0, 0, W, H);
+  },
+
+  // Étage à règle spéciale : teinte + bandeau.
+  drawRule(c, rule) {
+    const tint = { ice: 'rgba(110,200,255,0.12)', moon: 'rgba(170,120,255,0.12)', mirror: 'rgba(255,120,200,0.10)' }[rule];
+    const name = { ice: 'ÉTAGE GLACÉ · ça glisse', moon: 'GRAVITÉ FAIBLE · saute haut', mirror: 'ÉTAGE MIROIR · commandes inversées' }[rule];
+    c.fillStyle = tint; c.fillRect(0, 0, W, H);
+    c.fillStyle = '#fff'; c.globalAlpha = 0.7; c.font = 'bold 10px system-ui, sans-serif'; c.textAlign = 'center';
+    c.fillText(name, W / 2, H - 6); c.globalAlpha = 1;
   },
 
   drawBoss(c) {

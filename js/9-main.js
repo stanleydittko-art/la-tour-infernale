@@ -8,6 +8,7 @@ import './5-engine-puzzles.js';
 import './5-engine-panels.js';
 import { EffortBridge } from './6-bridge.js';
 import { Fx } from './7-fx.js';
+import { lootInfo } from './7-fx-scene.js';
 import { UI } from './8-ui.js';
 import { input, bindControls } from './8-ui-controls.js';
 import { bindSaveDialog } from './8-ui-save.js';
@@ -117,6 +118,12 @@ GameEngine.on('enemy', ({ x, y }) => {
   Fx.shakeScreen(0.25); Fx.flashScreen('#7a3dff'); Fx.text(x, `−${CONFIG.ENEMY_PENALTY_SEC} s`, '#b58cff', y);
   Sfx.play('hazard'); Haptic.vibrate(100); UI.toast('Chauve-souris !', 900);
 });
+GameEngine.on('loot', ({ kind, x, y }) => {
+  const [col, name] = lootInfo(kind);
+  Fx.burst(x, col, 18, y); Fx.text(x, name, col, y); Sfx.play('bonus'); Haptic.vibrate(30);
+  UI.toast({ boots: 'Bottes : tu cours plus vite 45 s', freeze: 'Le temps est gelé 12 s !', lamp: 'Lampe : tu vois plus loin 60 s' }[kind], 2200);
+});
+GameEngine.on('fxend', ({ kind }) => UI.toast({ boots: 'Les bottes s\'usent…', freeze: 'Le temps repart !', lamp: 'La lampe s\'éteint…' }[kind], 1200));
 GameEngine.on('hazard', ({ x, y }) => {
   Fx.shakeScreen(); Fx.flashScreen('#ff3d1f'); Fx.text(x, `−${CONFIG.HAZARD_PENALTY_SEC} s`, '#ff8a3d', y);
   Sfx.play('hazard'); Haptic.vibrate(120); UI.toast('Brûlé !', 900);
@@ -125,7 +132,8 @@ GameEngine.on('bonus', ({ x, y }) => {
   Fx.burst(x, '#e8d9a8', 16, y); Fx.text(x, `+${CONFIG.BONUS_TIME_SEC} s`, '#e8d9a8', y); Sfx.play('bonus'); Haptic.vibrate(30);
   UI.toast(`Sablier trouvé ! +${CONFIG.BONUS_TIME_SEC} s`);
 });
-GameEngine.on('descend', ({ floor, boss, dark }) => {
+GameEngine.on('descend', ({ floor, boss, dark, rule }) => {
+  if (rule) UI.toast({ ice: 'Étage glacé : tu glisses !', moon: 'Gravité faible : tu sautes très haut', mirror: 'Étage miroir : les commandes sont inversées !' }[rule], 2500);
   Fx.flashScreen('#000'); Sfx.play('descend'); Storage.save(); Panels.hideSequence();
   const name = themeFor(floor, modeOf(state.run.mode).floors).name;
   UI.toast(boss ? 'Salle du Gardien !' : `Étage ${floor} · ${name}${dark ? ' (sombre)' : ''}`, boss ? 2200 : 1300);

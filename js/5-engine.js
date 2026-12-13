@@ -95,8 +95,14 @@ export const GameEngine = {
       const a = Math.max(CONFIG.BONUS_X[0], p.x0 + 2), b = Math.min(CONFIG.BONUS_X[1], p.x1 - 2);
       bonus = { x: b > a ? a + rnd() * (b - a) : (p.x0 + p.x1) / 2, y: p.y };
     }
+    let loot = null;                                               // objet spécial (une seule fois par étage)
+    if (!boss && floor <= M.floors - M.tutorial && rnd() < CONFIG.LOOT_CHANCE) {
+      const p = platforms[Math.floor(rnd() * platforms.length)], kinds = dark ? ['lamp', 'lamp', 'boots', 'freeze'] : ['boots', 'freeze'];
+      loot = { kind: kinds[Math.floor(rnd() * kinds.length)], x: (p.x0 + p.x1) / 2 + (rnd() - 0.5) * (p.x1 - p.x0 - 16), y: p.y };
+    }
+    const rule = !boss && floor <= M.floors - M.tutorial && rnd() < CONFIG.RULE_CHANCE ? CONFIG.RULES[Math.floor(rnd() * CONFIG.RULES.length)] : null;
     const value = {
-      floor, mode, boss, dark, stages, hazards, enemies, bonus, platforms,
+      loot, rule, floor, mode, boss, dark, stages, hazards, enemies, bonus, platforms,
       stairsX: stairsRight ? CONFIG.STAIRS_RIGHT_X : CONFIG.STAIRS_LEFT_X,
       entryX: stairsRight ? CONFIG.STAIRS_LEFT_X : CONFIG.STAIRS_RIGHT_X,
       entryY: CONFIG.TIERS * CONFIG.PLATFORM_STEP,
@@ -163,7 +169,7 @@ export const GameEngine = {
   resetFloor(run) {
     run.stage = 0; run.taken = []; run.prog = 0;
     run.revealed = Array(CONFIG.REVEAL_SLOTS).fill(false);
-    run.seen = false; run.bonus = false; run.inv = 0;
+    run.seen = false; run.bonus = false; run.loot = false; run.inv = 0;
   },
 
   // Place le joueur à l'entrée de l'étage courant, tout en haut.
@@ -177,7 +183,7 @@ export const GameEngine = {
     const m = CONFIG.MODES[mode] ? mode : CONFIG.DEFAULT_MODE, M = CONFIG.MODES[m];
     const run = {
       mode: m, seed: seed >>> 0, floor: M.floors, x: 0, y: 0, vy: 0, grounded: false, dir: 1, timeLeft: M.time, elapsed: 0,
-      stage: 0, taken: [], prog: 0, revealed: [], seen: false, bonus: false, inv: 0,
+      stage: 0, taken: [], prog: 0, revealed: [], seen: false, bonus: false, loot: false, fx: { boots: 0, freeze: 0, lamp: 0 }, vx: 0, inv: 0,
       hintT: 0, hints: 0, walk: 0, moving: false, status: 'playing',
     };
     this.resetFloor(run);
@@ -188,12 +194,15 @@ export const GameEngine = {
   // Un pas de physique : déplacement horizontal, saut, gravité, atterrissage sur les plateformes (par le dessus).
   // press : appui frais sur Saut (une seule fois par appui) ; held : bouton maintenu.
   physics(run, L, h, dir, press, held) {
-    if (dir) run.x = clamp(run.x + dir * CONFIG.PLAYER_SPEED * (run.sp || 1) * h, 0, CONFIG.FLOOR_WIDTH);
+    const target = dir * CONFIG.PLAYER_SPEED * (run.sp || 1);
+    if (L.rule === 'ice' && run.grounded) run.vx = (run.vx || 0) + (target - (run.vx || 0)) * Math.min(1, CONFIG.ICE_GRIP * h);
+    else run.vx = target;
+    if (run.vx) run.x = clamp(run.x + run.vx * h, 0, CONFIG.FLOOR_WIDTH);
     if (press && run.grounded) { run.vy = CONFIG.JUMP_V; run.grounded = false; run.jumps = 1; run.cut = false; this.emit('jump', { x: run.x, y: run.y }); }
     else if (press && !run.grounded && !(run.jumps >= 2)) { run.vy = CONFIG.DOUBLE_JUMP_V; run.jumps = 2; run.cut = false; this.emit('jump', { x: run.x, y: run.y, air: true }); }
     if (!held && run.vy > 0 && !run.cut) { run.vy *= CONFIG.JUMP_CUT; run.cut = true; }   // saut variable
     const prev = run.y, vBefore = run.vy;
-    run.vy -= CONFIG.GRAVITY * h;
+    run.vy -= CONFIG.GRAVITY * (L.rule === 'moon' ? CONFIG.MOON_GRAVITY : 1) * h;
     const ny = prev + run.vy * h;
     let land = null;
     if (run.vy <= 0) {
@@ -212,11 +221,11 @@ export const GameEngine = {
     if (!run || run.status !== 'playing') return;
     dt = Math.min(dt, CONFIG.DT_MAX);
     const M = modeOf(run.mode), layout = this.layoutOf(run);
-    const dir = (input.right ? 1 : 0) - (input.left ? 1 : 0);
+    const dir = ((input.right ? 1 : 0) - (input.left ? 1 : 0)) * (layout.rule === 'mirror' ? -1 : 1);
     run.moving = dir !== 0;
     if (dir) { run.dir = dir; run.walk += dt; }
     run.stride = dir ? (run.stride || 0) + dt : 0;                 // élan après une marche continue
-    run.sp = run.stride > CONFIG.ELAN_AFTER ? CONFIG.ELAN_MULT : 1;
+    run.sp = (run.stride > CONFIG.ELAN_AFTER ? CONFIG.ELAN_MULT : 1) * (run.fx.boots > 0 ? CONFIG.BOOTS_MULT : 1);
     let press = !!input.jump && !run.jumpHeld;
     run.jumpHeld = !!input.jump;
     for (let left = dt; left > 1e-9;) {
@@ -226,7 +235,9 @@ export const GameEngine = {
       press = false;
     }
     run.elapsed += dt;
-    run.timeLeft -= dt;
+    if (run.fx.freeze > 0) { run.fx.freeze = Math.max(0, run.fx.freeze - dt); if (!run.fx.freeze) this.emit('fxend', { kind: 'freeze' }); }
+    else run.timeLeft -= dt;
+    for (const k of ['boots', 'lamp']) if (run.fx[k] > 0) { run.fx[k] = Math.max(0, run.fx[k] - dt); if (!run.fx[k]) this.emit('fxend', { kind: k }); }
     if (run.hintT > 0) run.hintT = Math.max(0, run.hintT - dt);
     if (run.inv > 0) run.inv = Math.max(0, run.inv - dt);
 
@@ -259,6 +270,10 @@ export const GameEngine = {
       run.bonus = true;
       run.timeLeft = Math.min(M.time, run.timeLeft + CONFIG.BONUS_TIME_SEC);
       this.emit('bonus', { x: layout.bonus.x, y: layout.bonus.y });
+    }
+    if (layout.loot && !run.loot && this.near(run, layout.loot)) {      // objet spécial ramassé
+      run.loot = true; run.fx[layout.loot.kind] = CONFIG.LOOT_SEC[layout.loot.kind];
+      this.emit('loot', { kind: layout.loot.kind, x: layout.loot.x, y: layout.loot.y });
     }
     if (run.timeLeft <= 0) {
       run.timeLeft = 0;

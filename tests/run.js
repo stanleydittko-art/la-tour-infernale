@@ -272,7 +272,7 @@ const THINK = { keys: 2, code: 25, levers: 15, combine: 6, simon: 18, lamps: 35,
 const ANSWER = { simon: (st) => st.seq, lamps: (st) => st.presses, clock: (st) => st.answer, word: (st) => st.word, suite: (st) => st.answer };
 function bot(seed, mode) {
   const run = GameEngine.newRun(seed, mode), dt = CONFIG.PHYSICS_STEP;
-  let guard = 0, think = 0, jumpHold = 0, input = { left: false, right: false, jump: false };
+  let guard = 0, think = 0, jumpHold = 0, airTo = null, input = { left: false, right: false, jump: false };
   const toward = (x) => { input.left = x < run.x; input.right = x > run.x; };
   const path = (edges, from, to) => {                              // plus court chemin de plateformes (largeur d'abord)
     const prev = new Map([[from, null]]), queue = [from];
@@ -292,11 +292,12 @@ function bot(seed, mode) {
         const e = path(GameEngine.navEdges(L), ci, ti);
         if (e.kind === 'drop') { input.left = e.dir < 0; input.right = e.dir > 0; }
         else if (Math.abs(run.x - e.x) > 1) toward(e.x);
-        else { jumpHold = 45; input.left = e.dir < 0; input.right = e.dir > 0; }
+        else { jumpHold = 45; airTo = L.platforms[e.to]; input.left = e.dir < 0; input.right = e.dir > 0; }
       }
-    }
+    } else if (airTo && run.x >= airTo.x0 + 3 && run.x <= airTo.x1 - 3) { input.left = input.right = false; }   // au-dessus de la cible : on se laisse tomber
     input.jump = jumpHold-- > 0;
-    GameEngine.update(run, dt, input);
+    if (L.rule === 'mirror') GameEngine.update(run, dt, { ...input, left: input.right, right: input.left });
+    else GameEngine.update(run, dt, input);
     if (act && run.status === 'playing') {
       const st = GameEngine.layoutOf(run).stages[run.stage], stage0 = run.stage, floor0 = run.floor;
       const r = GameEngine.interact(run);
@@ -450,6 +451,27 @@ await test('ennemis et pointes : chauve-souris pénalise, pointes sur plateforme
   let hit = false; GameEngine.on('enemy', () => { hit = true; });
   const before = run.timeLeft; GameEngine.update(run, 0.001, {});
   assert(hit && run.timeLeft < before - CONFIG.ENEMY_PENALTY_SEC + 1 && run.inv > 0, 'chauve-souris sans effet');
+});
+
+await test('objets spéciaux et règles d\'étage : gel, bottes, glace, lune, miroir', () => {
+  const M = CONFIG.MODES.normal, byKind = {}, byRule = {};
+  for (let seed = 1; seed <= 60; seed++) for (let floor = M.floors; floor > 0; floor--) {
+    const L = GameEngine.buildFloor(seed, floor, 'normal');
+    if (L.loot) { byKind[L.loot.kind] ||= { seed, floor, L }; assert(L.platforms.some((p) => p.y === L.loot.y), 'objet dans le vide'); }
+    if (L.rule) { byRule[L.rule] ||= { seed, floor, L }; assert(!L.boss, 'règle sur un gardien'); }
+  }
+  for (const k of ['boots', 'freeze', 'lamp']) assert(byKind[k], `objet ${k} jamais généré`);
+  for (const r of CONFIG.RULES) assert(byRule[r], `règle ${r} jamais générée`);
+  const f = byKind.freeze, run = runAt(f); run.timeLeft = 500; run.x = f.L.loot.x; run.y = f.L.loot.y; run.grounded = true;
+  GameEngine.update(run, 0.01, {}); assert(run.fx.freeze > 11 && run.loot, 'gel non ramassé');
+  const t0 = run.timeLeft; GameEngine.update(run, 1, {}); assert(run.timeLeft === t0, 'le chrono continue pendant le gel');
+  const b = byKind.boots, r2 = runAt(b); r2.x = b.L.loot.x; r2.y = b.L.loot.y; r2.grounded = true;
+  GameEngine.update(r2, 0.01, {}); GameEngine.update(r2, 0.01, { right: true }); assert(r2.sp >= CONFIG.BOOTS_MULT, 'bottes sans effet');
+  const mi = byRule.mirror, r3 = runAt(mi); r3.x = 50; r3.y = mi.L.entryY; r3.grounded = true; r3.status = 'playing';
+  GameEngine.update(r3, 0.1, { right: true }); assert(r3.x < 50, 'miroir : droite doit aller à gauche');
+  const ic = byRule.ice, r4 = runAt(ic); r4.x = 50; r4.y = 0; r4.grounded = true; r4.vx = 0;
+  GameEngine.update(r4, 0.05, { right: true }); const v1 = r4.vx; for (let i = 0; i < 60; i++) GameEngine.update(r4, 1 / 60, { right: true });
+  assert(v1 < r4.vx && r4.vx <= CONFIG.PLAYER_SPEED * 1.3 + 0.1, 'glace : accélération progressive');
 });
 
 await test('dangers et bonus : flammes pénalisent, sablier ajoute du temps', () => {

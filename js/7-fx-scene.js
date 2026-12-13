@@ -222,6 +222,18 @@ export function drawHazards(c, L, run, t) {
   }
 }
 
+const LOOT = { boots: ['#4ad0a0', 'Bottes'], freeze: ['#6ad4ff', 'Gel du temps'], lamp: ['#ffd24a', 'Lampe'] };
+export function lootInfo(kind) { return LOOT[kind]; }
+export function drawLoot(c, L, run, t) {
+  if (!L.loot || run.loot) return;
+  const x = L.loot.x * UX, y = yScreen(L.loot.y) - 12 + Math.sin(t * 3) * 2, col = LOOT[L.loot.kind][0];
+  c.fillStyle = col; c.globalAlpha = 0.25 + 0.15 * Math.sin(t * 5); c.beginPath(); c.arc(x, y - 3, 12, 0, 6.3); c.fill(); c.globalAlpha = 1;
+  c.fillStyle = col;
+  if (L.loot.kind === 'boots') { c.fillRect(x - 5, y - 8, 5, 9); c.fillRect(x - 5, y, 11, 4); }
+  else if (L.loot.kind === 'lamp') { c.beginPath(); c.arc(x, y - 2, 5, 0, 6.3); c.fill(); c.fillStyle = '#6b5a2a'; c.fillRect(x - 3, y + 3, 6, 3); }
+  else { c.beginPath(); c.moveTo(x, y - 9); c.lineTo(x + 6, y - 3); c.lineTo(x, y + 4); c.lineTo(x - 6, y - 3); c.closePath(); c.fill(); }
+}
+
 export function drawBonus(c, L, run, t) {
   if (!L.bonus || run.bonus) return;
   const x = L.bonus.x * UX, y = yScreen(L.bonus.y) - 8;

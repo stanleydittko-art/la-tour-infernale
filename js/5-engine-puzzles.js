@@ -137,7 +137,7 @@ Object.assign(GameEngine, {
       return 'won';
     }
     const L = this.enterFloor(run);
-    this.emit('descend', { floor: run.floor, boss: L.boss, dark: L.dark });
+    this.emit('descend', { floor: run.floor, boss: L.boss, dark: L.dark, rule: L.rule });
     return 'descend';
   },
 

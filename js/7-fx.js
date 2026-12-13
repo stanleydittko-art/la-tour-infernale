@@ -71,7 +71,7 @@ export const Fx = {
     drawEnemies(c, L, run, this.t);
     if (run.sp > 1 && run.grounded && run.moving && (this.dustT = (this.dustT || 0) - dt) <= 0) { this.dustT = 0.07; this.dust(run.x - run.dir * 2, run.y, 1, 10); }
     this.drawPlayer(c, run);
-    if (L.dark) this.drawDark(c, run);
+    if (L.dark) { this.drawDark(c, run); drawHazards(c, L, run, this.t); drawLoot(c, L, run, this.t); }   // flammes et objets brillent dans le noir
     if (L.rule) this.drawRule(c, L.rule);
     if (L.boss) this.drawBoss(c);
     if (run.hintT > 0 && run.status === 'playing') { const t = GameEngine.nextTarget(run); this.drawHint(c, t.x, t.y); }

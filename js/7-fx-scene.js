@@ -190,7 +190,7 @@ export function drawItems(c, L, run, t) {
 }
 
 function drawSpikes(c, h, s, x, y, t) {
-  const hw = (h.w / 2) * UX, up = s === 2 ? 14 : s === 1 ? 5 + 2 * Math.sin(t * 40) : 2;
+  const hw = (h.w / 2) * UX, up = s === 2 ? 14 : s === 1 ? 6 + 2 * Math.sin(t * 40) : 4;
   c.fillStyle = s === 1 ? '#ffd24a' : '#cfd3e0';
   for (let i = -2; i <= 2; i++) { const sx = x + (i * hw) / 2.5; c.beginPath(); c.moveTo(sx - 3, y); c.lineTo(sx, y - up); c.lineTo(sx + 3, y); c.closePath(); c.fill(); }
 }

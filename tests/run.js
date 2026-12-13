@@ -440,6 +440,8 @@ await test('ennemis et pointes : chauve-souris pénalise, pointes sur plateforme
   for (let seed = 1; seed <= 30; seed++) for (let floor = M.floors; floor > 0; floor--) {
     const L = GameEngine.buildFloor(seed, floor, 'normal'), k = M.floors - floor;
     if (k < M.tutorial) assert(!L.enemies.length && !L.hazards.length, 'danger pendant le tutoriel');
+    if (L.dark) assert(!L.enemies.length && !L.hazards.some((h) => h.spike), 'danger invisible sur un étage sombre');
+    if (L.enemies.length) assert(L.enemies.every((e) => e.y < CONFIG.TIERS * CONFIG.PLATFORM_STEP + CONFIG.ENEMY_FLY), 'chauve-souris sur la plateforme d\'arrivée');
     bats += L.enemies.length; spikes += L.hazards.filter((h) => h.spike).length;
     for (const h of L.hazards) if (h.spike) assert(L.platforms.some((p) => p.y === h.y && h.x > p.x0 && h.x < p.x1), 'pointes dans le vide');
     if (!found && L.enemies.length) found = { seed, floor, L };

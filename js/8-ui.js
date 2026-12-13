@@ -19,7 +19,7 @@ export const UI = {
 
   init() {
     for (const id of ['screen-menu', 'screen-game', 'screen-end', 'hud-time', 'hud-floor', 'hud-steps', 'hud-steps-label',
-      'toast', 'pause-overlay', 'btn-continue', 'menu-best', 'end-title', 'end-text', 'end-stars', 'stage', 'menu-version']) this.el[id] = $(id);
+      'toast', 'fx-bar', 'pause-overlay', 'btn-continue', 'menu-best', 'end-title', 'end-text', 'end-stars', 'stage', 'menu-version']) this.el[id] = $(id);
   },
 
   show(name) {
@@ -37,6 +37,17 @@ export const UI = {
     setText('label', this.el['hud-steps-label'], p.label);
     const low = run.timeLeft <= modeOf(run.mode).time * CONFIG.LOW_TIME_RATIO;
     if (last.low !== low) { last.low = low; this.el['hud-time'].parentElement.classList.toggle('low', low); }
+    const fx = run.fx || {}, frozen = fx.freeze > 0;
+    if (last.frozen !== frozen) { last.frozen = frozen; this.el['hud-time'].parentElement.classList.toggle('frozen', frozen); }
+    const key = ['boots', 'freeze', 'lamp'].map((k) => Math.ceil(fx[k] || 0)).join('|');
+    if (last.fx !== key) {                                           // effets actifs avec temps restant
+      last.fx = key;
+      const bar = this.el['fx-bar']; bar.textContent = '';
+      for (const [k, name, col] of [['boots', 'Bottes', '#4ad0a0'], ['freeze', 'Temps gelé', '#6ad4ff'], ['lamp', 'Lampe', '#ffd24a']]) {
+        if (!(fx[k] > 0)) continue;
+        const chip = document.createElement('span'); chip.style.color = col; chip.textContent = `${name} ${Math.ceil(fx[k])} s`; bar.appendChild(chip);
+      }
+    }
     return low;
   },
 

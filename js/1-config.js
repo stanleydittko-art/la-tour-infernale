@@ -1,7 +1,7 @@
 // 1-config.js — constantes et équilibrage. Aucun nombre magique ailleurs.
 export const CONFIG = {
   MODE: 'DEV',                 // 'DEV' (récompenses directes) | 'COMMERCIAL' (via EffortBridge)
-  VERSION: '0.5.1',            // numéro affiché dans le menu
+  VERSION: '0.5.2',            // numéro affiché dans le menu
   SAVE_VERSION: 4,
   SAVE_KEY: 'tour-infernale-save',
 
@@ -89,10 +89,11 @@ export const CONFIG = {
   HAZARD_KNOCKBACK: 10,
   SPIKE_FROM_THEME: 3,         // pointes qui sortent d'une plateforme (rythme prévisible)
   ENEMY_FROM_THEME: 2,         // chauves-souris qui patrouillent
-  ENEMY_PENALTY_SEC: 6,
-  ENEMY_HIT_X: 4,
-  ENEMY_HIT_Y: 6,
-  ENEMY_FLY: 8,                // hauteur de vol au-dessus de sa plateforme (il faut sauter par-dessus ou attendre)
+  ENEMY_PENALTY_SEC: 5,
+  ENEMY_HIT_X: 3.5,
+  ENEMY_HIT_Y: 5,
+  ENEMY_SPEED: [0.45, 0.8],    // lent : on a le temps de sauter par-dessus ou d'attendre
+  ENEMY_FLY: 9,                // hauteur de vol au-dessus de sa plateforme (il faut sauter par-dessus ou attendre)
 
   // Étages sombres
   DARK_FROM_THEME: 3,

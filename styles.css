@@ -45,6 +45,9 @@ h2 { margin: 0 0 4px; }
 /* Scène */
 #screen-game { overflow: hidden; }
 #stage-wrap { position: relative; flex: 1; min-height: 0; }
+#fx-bar { position: absolute; top: 6px; left: 8px; display: flex; flex-direction: column; gap: 3px; pointer-events: none; z-index: 2; }
+#fx-bar span { padding: 2px 8px; border-radius: 10px; font-size: .75rem; font-weight: 700; background: rgba(0,0,0,.6); border: 1px solid currentColor; }
+.hud-cell.frozen b { color: #6ad4ff; text-shadow: 0 0 8px #6ad4ff; }
 #stage { display: block; width: 100%; height: 100%; border-radius: 12px; border: 1px solid var(--line); background: #000; touch-action: none; }
 #toast {
   position: absolute; left: 50%; top: 10px; transform: translateX(-50%);

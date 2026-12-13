@@ -74,21 +74,23 @@ export const GameEngine = {
         hazards.push({ x: x0 + i * slot + rnd() * slot, w: CONFIG.HAZARD_WIDTH, period, on: CONFIG.HAZARD_ON_SEC, phase: rnd() * period });
       }
     }
-    if (!boss && ti >= CONFIG.SPIKE_FROM_THEME) {                  // pointes sur une plateforme intermédiaire
+    const dark = ti >= CONFIG.DARK_FROM_THEME && rnd() < CONFIG.DARK_CHANCE;
+    // Étage sombre : ni chauve-souris ni pointes (on ne les verrait pas), seulement les flammes qui éclairent.
+    if (!boss && !dark && ti >= CONFIG.SPIKE_FROM_THEME) {                  // pointes sur une plateforme intermédiaire
       const items = stages.flatMap((s) => s.items || []);
       const cands = platforms.filter((p) => p.y > 0 && p.y < CONFIG.TIERS * CONFIG.PLATFORM_STEP);
       const p = cands[Math.floor(rnd() * cands.length)], x = p.x0 + 8 + rnd() * (p.x1 - p.x0 - 16), period = 2.6 + rnd() * 1.2;
       if (!items.some((it) => it.y === p.y && Math.abs(it.x - x) < 9)) hazards.push({ x, y: p.y, w: 8, period, on: 1.0, phase: rnd() * period, spike: true });
     }
     const enemies = [];
-    if (ti >= CONFIG.ENEMY_FROM_THEME && (boss || floor <= M.floors - M.tutorial)) {   // jamais pendant le tutoriel
-      const n = boss ? 1 : ti > CONFIG.ENEMY_FROM_THEME + 1 ? 2 : 1;
+    if (!dark && ti >= CONFIG.ENEMY_FROM_THEME && (boss || floor <= M.floors - M.tutorial)) {   // jamais pendant le tutoriel
+      const n = boss ? 1 : ti > CONFIG.ENEMY_FROM_THEME + 2 ? 2 : 1;
       for (let i = 0; i < n; i++) {
-        const p = platforms[Math.floor(rnd() * platforms.length)];
-        enemies.push({ y: p.y + CONFIG.ENEMY_FLY, x0: p.x0 + 4, x1: p.x1 - 4, speed: 0.7 + rnd() * 0.5, phase: rnd() * 6.28 });
+        const cands = platforms.filter((q) => q.y < CONFIG.TIERS * CONFIG.PLATFORM_STEP);     // pas sur la plateforme d'arrivée
+        const p = cands[Math.floor(rnd() * cands.length)], [s0, s1] = CONFIG.ENEMY_SPEED;
+        enemies.push({ y: p.y + CONFIG.ENEMY_FLY, x0: p.x0 + 4, x1: p.x1 - 4, speed: s0 + rnd() * (s1 - s0), phase: rnd() * 6.28 });
       }
     }
-    const dark = ti >= CONFIG.DARK_FROM_THEME && rnd() < CONFIG.DARK_CHANCE;
     let bonus = null;
     if (rnd() < CONFIG.BONUS_CHANCE) {                            // sablier caché sur une plateforme au hasard
       const p = platforms[Math.floor(rnd() * platforms.length)];
